@@ -1,0 +1,758 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+<title>资产地图</title><style>
+:root{--bg:#101114;--surface:#1b1c20;--surface2:#23242a;--line:#33343c;--line2:#43444e;--text:#f2f2f4;--muted:#bcbdc7;--faint:#9d9ea9;--accent:#7bd3f7;--accent-bg:#12303d;--primary:#1d5c7a;--amber:#ffb454;--red:#ff8a80;--radius:12px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);overflow:hidden;font-size:15px;line-height:1.55}
+#searchbar{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom) + var(--kb,0px));padding:8px 12px;display:none;gap:8px;background:rgba(16,17,20,.92);backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.06);z-index:4}
+body.search-open #searchbar{display:flex}
+#q{flex:1;min-width:0}
+#nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(22,23,27,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;border:0;border-radius:0;background:none;min-height:52px;padding:8px 0 6px;font-size:16px;color:var(--faint);position:relative}
+#nav button.on{color:var(--accent);font-weight:700}
+#nav button.on::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+button,input,select,textarea{background:var(--surface2);border:1px solid var(--line2);color:var(--text);border-radius:var(--radius);padding:10px 12px;font-size:15px;font-family:inherit}
+button{min-height:44px;cursor:pointer;transition:background .15s,border-color .15s}
+button:active{background:#2e2f37}
+button:disabled{opacity:.55}
+input,select{min-height:44px}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(123,211,247,.22)}
+button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(123,211,247,.35)}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#expstrip{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:none;gap:8px;overflow-x:auto;padding:8px 12px;background:linear-gradient(transparent,rgba(16,17,20,.85) 30%);z-index:3;scrollbar-width:none}
+#expstrip::-webkit-scrollbar{display:none}
+body.search-open #expstrip{bottom:calc(112px + env(safe-area-inset-bottom))}
+body:not(.cur-graph) #expstrip,body.search-open #expstrip{display:none!important}
+#searchbar{flex-wrap:wrap}
+#qhint{display:none;flex:0 0 100%;font-size:13px;color:var(--muted);padding:0 2px 2px}
+#qhint b{color:var(--accent)}
+.qcands{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.qcand{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 12px;text-align:left;font-size:14px}
+.qcand .muted{font-size:12px;flex:none}
+.impactbox{margin-top:8px;border:1px solid #6b3a1f;background:rgba(46,28,16,.55);border-radius:12px;padding:10px 12px}
+.impactbox h4{margin:0 0 6px;font-size:14px;color:#ffb454}
+.impactlvl{font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 2px}
+.impactrow{display:block;width:100%;text-align:left;background:none;border:0;min-height:36px;padding:5px 6px;font-size:13px;line-height:1.5;color:var(--text);border-radius:8px}
+.impactrow .muted{font-size:12px}
+.logsrc{display:inline-block;margin-left:6px;padding:1px 8px;border:1px solid var(--line2);border-radius:999px;font-size:12px;color:var(--accent);background:var(--accent-bg);vertical-align:1px}
+.listfilters{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.listfilters .chip{min-height:40px;padding:6px 13px;font-size:13px}
+.linkgroup{font-size:12px;font-weight:700;color:var(--muted);padding:8px 8px 2px;letter-spacing:.02em}
+#expstrip button{flex:none;border-radius:999px;min-height:44px;padding:8px 16px;font-size:14px;white-space:nowrap;color:var(--amber);border-color:#6b4d1f;background:rgba(36,26,13,.92)}
+#expstrip button.soon{color:#ffc98a;border-color:#8a5f22;background:rgba(46,32,12,.95);font-weight:700}
+#expstrip button.far{color:var(--muted);border-color:var(--line2);background:rgba(35,36,42,.92)}
+#expstrip button.over{color:var(--red);border-color:#7a2a2a;background:rgba(42,16,16,.95);font-weight:700}
+@keyframes panelIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.panel{animation:panelIn .22s ease-out;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));max-height:calc(100vh - 92px - env(safe-area-inset-top) - var(--kb,0px));overflow:auto;background:rgba(27,28,32,.97);border:1px solid var(--line);border-radius:18px;padding:18px;z-index:4;display:none;box-shadow:0 16px 44px rgba(0,0,0,.55)}
+body.has-exp .panel{bottom:calc(128px + env(safe-area-inset-bottom));max-height:calc(100vh - 144px - env(safe-area-inset-top))}
+body.search-open .panel{bottom:calc(128px + env(safe-area-inset-bottom));max-height:calc(100vh - 152px - env(safe-area-inset-top))}
+body.search-open.has-exp .panel{bottom:calc(188px + env(safe-area-inset-bottom));max-height:calc(100vh - 204px - env(safe-area-inset-top))}
+.panel h3{margin:0 0 10px;font-size:18px;font-weight:700;letter-spacing:.01em}
+.panel h3.sec{margin:22px 0 4px;font-size:15px;color:var(--muted);font-weight:700}
+.panel h3.sec:first-of-type{margin-top:6px}
+#detail{max-height:42vh;padding:14px 16px}
+#detail h3{font-size:17px;margin-bottom:1px}
+#detail h3 .muted{font-size:12px;font-weight:400}
+#detail .desc{font-size:14px;line-height:1.55}
+.relhead{width:100%;min-height:44px;margin-top:8px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;background:var(--surface2);font-size:14px;color:var(--text);text-align:left}
+.relhead .arrow{display:inline-block;color:var(--muted);transition:transform .18s}
+.relhead.open .arrow{transform:rotate(90deg)}
+.relhead:disabled{opacity:.55}
+.reltags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.reltags[hidden]{display:none}
+.reltags .tag{margin:0;padding:8px 12px;font-size:14px;line-height:1.35;white-space:nowrap;min-height:44px}
+.detailbar{position:sticky;bottom:-14px;margin:12px -16px -14px;padding:10px 16px 14px;background:rgba(27,28,32,.98);border-top:1px solid var(--line);display:flex;gap:8px}
+.detailbar button{flex:1 1 0;min-width:0;min-height:48px;padding:10px 2px;font-size:15px;white-space:nowrap}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.row>*{flex:1}.row button{min-height:48px;font-size:15px}.row button.primary{background:var(--primary);border-color:var(--accent);color:#fff;font-weight:700}
+label{font-size:13px;color:var(--muted);display:block;margin:14px 0 6px}
+input,select,textarea{width:100%}
+textarea{line-height:1.55;resize:vertical}
+.tag{display:inline-block;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:9px 14px;margin:6px 6px 0 0;font-size:13px;color:#d8d8de;cursor:pointer}
+.tag:active{background:#2e2f37}
+.chip{flex:none;border-radius:999px;min-height:44px;padding:7px 15px;font-size:14px;color:#cfcfd6}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-bg);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.linkrow{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;min-height:48px}
+.linkrow.on{background:var(--accent-bg)}
+.linkrow input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--accent)}
+#f_links{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius);padding:6px}
+.editbar{position:sticky;bottom:-18px;margin:16px -18px -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:rgba(27,28,32,.98);border-top:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.editbar #f_save{flex:2;min-height:50px;padding:13px 0;font-size:16px;font-weight:700;background:var(--primary);border-color:var(--accent);color:#fff}
+.editbar #f_cancel{flex:1;min-height:50px;padding:13px 0;font-size:15px}
+.editbar #f_del{flex:none;background:none;border:0;color:var(--red);font-size:14px;padding:13px 4px;min-height:50px}
+#edit{max-height:min(62vh,calc(100vh - 96px));padding:12px 14px}
+body.has-exp #edit{max-height:min(62vh,calc(100vh - 148px))}
+body.search-open #edit{max-height:min(62vh,calc(100vh - 156px))}
+body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
+#edit h3{font-size:16px;margin-bottom:2px}
+#edit label{margin:9px 0 4px;font-size:12px}
+#edit input,#edit select,#edit textarea{min-height:44px;padding:10px 12px;font-size:15px}
+#edit .row{margin:6px 0;gap:6px}
+#edit .twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#edit .twocol>div{min-width:0;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:12px;padding:2px 10px 10px}
+#edit .chips{gap:6px;margin-top:6px;flex-wrap:wrap;overflow:visible;padding-bottom:2px}
+#edit .chips::-webkit-scrollbar{display:none}
+#edit .chip{flex:0 0 auto;min-height:40px;padding:7px 12px;font-size:13px;white-space:nowrap}
+#edit #f_d{min-height:44px;max-height:96px;line-height:1.45}
+#edit #f_links{max-height:190px;padding:4px}
+#edit .linkrow{min-height:44px;padding:5px 8px;gap:8px;font-size:14px}
+#edit .linkrow input{width:20px;height:20px;min-height:0;padding:0}
+#edit .linkrow select{width:92px;min-height:44px;padding:6px 8px;font-size:13px}
+#edit .editbar{bottom:-12px;margin:10px -14px -12px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));gap:8px}
+#edit .editbar #f_save,#edit .editbar #f_cancel{min-height:50px;padding:12px 0;font-size:16px}
+#edit .editbar #f_del{min-height:44px;padding:10px 4px}
+.exp{color:var(--amber)}.muted{color:var(--muted);font-size:13px;line-height:1.65}
+.listrow{padding:13px 8px;border-bottom:1px solid #2a2b32;cursor:pointer;border-radius:10px;min-height:56px}.listrow:active{background:rgba(255,255,255,.05)}
+.listrow:last-child{border-bottom:0}
+.listrow b{font-size:15px}
+.sugrow{padding:12px 0;border-bottom:1px solid #2a2b32}
+.logrow{padding:7px 0;border-bottom:1px solid #2a2b32}
+.floatbtn{min-height:48px;font-size:15px;position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;display:none;border-radius:999px;padding:9px 20px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#retry{z-index:7;border-color:var(--amber);color:var(--amber);background:rgba(36,26,13,.95)}
+#toast{animation:panelIn .2s ease-out;position:fixed;top:calc(16px + env(safe-area-inset-top));max-width:92vw;text-align:center;left:50%;transform:translateX(-50%);background:rgba(38,92,52,.96);color:#fff;padding:11px 20px;border-radius:999px;display:none;z-index:9;font-size:14px;box-shadow:0 10px 28px rgba(0,0,0,.5);line-height:1.45}
+
+@media (min-width:900px){
+ canvas{cursor:grab}
+ canvas:active{cursor:grabbing}
+ #nav{left:50%;right:auto;transform:translateX(-50%);bottom:16px;width:min(640px,calc(100vw - 48px));border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);padding-bottom:0}
+ #nav button{min-height:50px}
+ #nav button:hover{color:var(--text);background:rgba(255,255,255,.04)}
+ #nav button.on:hover{color:var(--accent)}
+ #expstrip{left:50%;right:auto;transform:translateX(-50%);bottom:82px;width:max-content;max-width:min(860px,calc(100vw - 48px));border-radius:999px;justify-content:center}
+ body.search-open #expstrip{bottom:142px}
+ #searchbar{left:50%;right:auto;transform:translateX(-50%);bottom:82px;width:min(640px,calc(100vw - 48px));border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+ .panel{left:auto;right:24px;width:min(560px,calc(100vw - 48px));bottom:92px;max-height:calc(100vh - 124px)}
+ body.has-exp .panel{bottom:136px;max-height:calc(100vh - 168px)}
+ body.search-open .panel{bottom:152px;max-height:calc(100vh - 184px)}
+ body.search-open.has-exp .panel{bottom:196px;max-height:calc(100vh - 228px)}
+ #detail{max-height:min(46vh,calc(100vh - 124px))}
+ #edit{max-height:min(72vh,calc(100vh - 124px))}
+ body.has-exp #edit{max-height:min(72vh,calc(100vh - 168px))}
+ body.search-open #edit{max-height:min(72vh,calc(100vh - 184px))}
+ body.search-open.has-exp #edit{max-height:min(72vh,calc(100vh - 228px))}
+ button:hover{border-color:var(--line2);background:#2a2b33}
+ .tag:hover,.chip:hover{border-color:var(--accent);color:var(--text)}
+ .listrow:hover{background:rgba(255,255,255,.03)}
+ .linkrow:hover{background:rgba(255,255,255,.03)}
+ .linkrow.on:hover{background:var(--accent-bg)}
+ #expstrip button:hover{filter:brightness(1.15)}
+ .panel{animation-name:panelIn}
+ #nav button{font-size:15px}
+ .listrow{padding:12px 10px}
+ ::-webkit-scrollbar{width:10px;height:10px}
+ ::-webkit-scrollbar-thumb{background:#3a3b44;border-radius:6px;border:2px solid var(--bg)}
+ ::-webkit-scrollbar-track{background:transparent}
+}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:20;color:var(--muted);font-size:16px;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body class="cur-graph"><div id="loading">加载中…</div>
+<input type="file" id="file" accept=".json" style="display:none">
+<div id="searchbar"><input id="q" placeholder="搜名称/拼音首字母" autocomplete="off" enterkeyhint="search"><button id="qclear" style="flex:none;min-width:48px;display:none" aria-label="清空">✕</button><div id="qhint"></div></div>
+<div id="expstrip"></div>
+<button id="retry" class="floatbtn">没连上服务器，点这里重新连接</button>
+<button id="saveretry" class="floatbtn" style="top:calc(64px + env(safe-area-inset-top));border-color:var(--amber);color:var(--amber);background:rgba(36,26,13,.95)">保存没成功，点这里重试</button>
+<nav id="nav"><button data-view="graph" class="on">图</button><button data-view="list">清单</button><button data-view="search">搜索</button><button data-view="edit">编辑</button><button data-view="settings">设置</button></nav>
+<canvas id="c"></canvas>
+<div class="panel" id="detail"></div>
+<div class="panel" id="edit"></div><div class="panel" id="listp"></div><div class="panel" id="cfgp"></div><div id="toast"></div>
+<script>
+const DEF_N=[
+{id:"domain",n:"example.com",t:"域名",d:"示例域名",g:"云服务",no_expiry:true},{id:"cf",n:"Cloudflare",t:"平台",d:"DNS/Worker/Tunnel",g:"云服务",no_expiry:true},
+{id:"server",n:"家里服务器",t:"设备",d:"示例设备",g:"设备",no_expiry:true},{id:"vault",n:"Vaultwarden",t:"服务",d:"密码库",g:"自托管",no_expiry:true},
+{id:"vps",n:"VPS",t:"服务器",d:"示例 VPS",g:"网络",no_expiry:true},{id:"laptop",n:"笔记本",t:"设备",d:"示例笔记本",g:"设备",no_expiry:true}];
+const RELS=["运行在","依赖","托管于","备份到","登录用","有关"];
+const DEF_E=[["domain","cf","托管于"],["vault","server","运行在"],["server","vps","有关"],["laptop","server","有关"]];
+let N=DEF_N,E=DEF_E;
+const normE=es=>es.map(e=>{const r=e[2]==="托管"?"托管于":e[2];return[e[0],e[1],RELS.includes(r)?r:"有关"]});
+let serverEtag=null,serverLoaded=false;
+function showRetry(on){document.getElementById("retry").style.display=on?"block":"none";}
+function loadServerData(){
+ return fetch("/api/data").then(r=>{if(!r.ok)throw 0;serverEtag=r.headers.get("ETag");return r.json()})
+ .then(d=>{if(d&&Array.isArray(d.N)&&Array.isArray(d.E)){const first=!serverLoaded;N=d.N;E=normE(d.E);serverLoaded=true;showRetry(false);layout();if(first&&window.fit)fit();return true}
+  throw 0})
+ .catch(()=>{serverLoaded=false;serverEtag=null;
+  try{const l=JSON.parse(localStorage.getItem("assetmap"));if(l&&Array.isArray(l.N)&&Array.isArray(l.E)){N=l.N;E=normE(l.E);layout()}}catch(e){}
+  showRetry(true);return false})}
+document.getElementById("retry").onclick=()=>loadServerData().then(ok=>toast(ok?"连上了":"还是连不上服务器",3000));
+let undoStack=[];
+let saveTimer=null,saveInFlight=false,saveQueued=false,unsynced=false;
+let saveSeq=0,saveDirty=false,pendingPositionOnly=true,queuedPositionOnly=true,queuedSilent=true,saveToken=null,positionsDirty=false;
+// unsynced = a save really FAILED (banner). A merely pending/debounced save
+// must never show the banner: dragging used to flash it every time, and the
+// physics step keeps mutating x/y/vx/vy, so comparing live objects with the
+// sent body never matched and the banner never cleared after success.
+function markUnsynced(on){unsynced=on;document.getElementById("saveretry").style.display=on?"block":"none";
+ try{localStorage.setItem("assetmap",JSON.stringify({N,E,unsynced:on,ts:Date.now()}))}catch(e){}}
+function payload(){return JSON.stringify({N:N.map(n=>{const o={...n};delete o.vx;delete o.vy;return o}),E})}
+function save(silent,positionOnly){
+ if(positionOnly)positionsDirty=true;
+ if(!serverLoaded){saveDirty=true;markUnsynced(true);showRetry(true);if(!silent)toast("还没连上服务器，改动先留在这台设备上",3500);return}
+ saveSeq++;saveDirty=true;
+ pendingPositionOnly=saveTimer?pendingPositionOnly&&!!positionOnly:!!positionOnly;
+ clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;doSave(silent,pendingPositionOnly,saveSeq,0)},400)}
+async function doSave(silent,positionOnly,seq,attempt){
+ if(saveInFlight){saveQueued=true;queuedPositionOnly=queuedPositionOnly&&positionOnly;queuedSilent=queuedSilent&&silent;return}
+ saveInFlight=true;const token={};saveToken=token;
+ const headers={"Content-Type":"application/json","X-Asset-Map":"1","X-Actor":"web"};if(serverEtag)headers["If-Match"]=serverEtag;if(positionOnly)headers["X-Position-Only"]="1";
+ try{
+  const r=await fetch("/api/data",{method:"PUT",headers,body:payload()});
+  if(r.ok){serverEtag=r.headers.get("ETag")||serverEtag;
+   let warns=[];try{warns=(await r.json()).warnings||[]}catch(e){}
+   if(seq===saveSeq){saveDirty=false;markUnsynced(false);
+    if(positionOnly)positionsDirty=false;
+    else if(positionsDirty)save(true,true)}
+   const wkey=warns.join("|");
+   if(warns.length&&!positionOnly&&wkey!==window._lastWarn){window._lastWarn=wkey;toast("已保存。提醒："+warns[0],6000)}
+   else if(!silent)toast("已保存");return}
+  if((r.status===409||r.status===412||r.status===428)&&positionOnly&&attempt<2){
+   // Position-only conflict: server (robot) data is truth; merge only
+   // our node positions into it and retry with the fresh ETag. No banner.
+   const pos={};N.forEach(n=>{if(Number.isFinite(n.x)&&Number.isFinite(n.y))pos[n.id]={x:n.x,y:n.y}});
+   const g=await fetch("/api/data");if(!g.ok)throw new Error("get");
+   const d=await g.json();serverEtag=g.headers.get("ETag");
+   const selId=sel?sel.id:null;
+   N=d.N;E=normE(d.E);
+   N.forEach(n=>{if(pos[n.id]){n.x=pos[n.id].x;n.y=pos[n.id].y}});
+   layout();if(selId)sel=byId(selId)||null;
+   saveInFlight=false;await doSave(silent,true,seq,attempt+1);return}
+  if(r.status===409||r.status===412||r.status===428){
+   markUnsynced(true);
+   toast("服务器数据被别人改了，你的改动还留着。点上方按钮确认覆盖",5000);
+   try{const g=await fetch("/api/data");if(g.ok)serverEtag=g.headers.get("ETag")}catch(e){}
+   return}
+  throw new Error("http "+r.status);
+ }catch(e){
+  if(attempt<1){await new Promise(res=>setTimeout(res,900));
+   saveInFlight=false;await doSave(silent,positionOnly,seq,attempt+1);return}
+  markUnsynced(true);
+  toast(positionOnly?"位置没保存上，点上方按钮重试":"保存没成功，改动还留着，点上方按钮重试",5000);
+ }finally{
+  if(saveToken===token){saveInFlight=false;
+   if(saveQueued){saveQueued=false;const po=queuedPositionOnly,si=queuedSilent;
+    queuedPositionOnly=true;queuedSilent=true;doSave(si,po,saveSeq,0)}}}}
+document.getElementById("saveretry").onclick=()=>{
+ if(confirm("把这台设备上的版本保存到服务器？如果服务器刚被机器人改过，会覆盖它的改动。")){
+  markUnsynced(false);saveSeq++;saveDirty=true;
+  if(!serverLoaded){loadServerData().then(ok=>{if(ok)doSave(false,false,saveSeq,0);else markUnsynced(true)});return}
+  doSave(false,false,saveSeq,0)}};
+addEventListener("beforeunload",e=>{
+ if(unsynced||(saveDirty&&!pendingPositionOnly)||(dirtyCheck&&dirtyCheck())){e.preventDefault();e.returnValue=""}});
+function snapshot(){undoStack.push(JSON.stringify({N,E}));if(undoStack.length>30)undoStack.shift()}
+function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||1600)}
+const daysUntil=e=>{const[a,b,c]=String(e).split("-").map(Number);const t=new Date();return Math.round((new Date(a,b-1,c)-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)};
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cv=document.getElementById("c"),ctx=cv.getContext("2d");
+let W,H,scale=.85,ox=0,oy=0,sel=null,_userCam=false,_rsT=null;
+// Desktop-only anisotropic view transform: stored positions are tall
+// (shared with mobile), so stretch x / compress y at render time only.
+// Node circles/labels stay round because only centres are transformed.
+const VK=()=>innerWidth>=900?{x:1.3,y:.88}:{x:1,y:1}; // stored anchors are already wide
+const px=n=>n.x*VK().x,py=n=>n.y*VK().y;
+function rs(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;if(!ox){ox=W/2;oy=H/2}}
+addEventListener("resize",()=>{rs();clearTimeout(_rsT);_rsT=setTimeout(()=>{if(window.fit&&curView==="graph"){fit();setTimeout(()=>{if(!_userCam&&curView==="graph")fit()},1200)}},150)});rs();
+function layout(){N.forEach((n,i)=>{if(n.x===undefined){const a=i/N.length*6.28;n.x=Math.cos(a)*260;n.y=Math.sin(a)*260}n.vx=n.vx||0;n.vy=n.vy||0})}
+layout();
+let _deg=null;const deg=()=>{if(_deg)return _deg;const m={};E.forEach(([a,b])=>{m[a]=(m[a]||0)+1;m[b]=(m[b]||0)+1});return _deg=m};const degDirty=()=>{_deg=null};
+const radius=n=>11+Math.sqrt(deg()[n.id]||0)*6;
+const byId=id=>N.find(n=>n.id===id);
+// fuzzy-search:start
+const normQ=v=>String(v||"").toLowerCase().replace(/[\s\-_.\/+]+/g,"");
+const PYI={"主":"z","页":"y","域":"y","名":"m","邮":"y","箱":"x","笔":"b","记":"j","本":"b","一":"y","加":"j","荣":"r","耀":"y","路":"l","由":"y","新":"x","闻":"w","网":"w","易":"y","云":"y","资":"z","产":"c","地":"d","图":"t","本":"b","模":"m","型":"x","令":"l","牌":"p","服":"f","务":"w","器":"q","账":"z","号":"h","存":"c","储":"c","游":"y","戏":"x","平":"p","台":"t","设":"s","备":"b","代":"d","理":"l","邮":"y","件":"j","密":"m","码":"m","库":"k","备":"b","份":"f","家":"j","里":"l","上":"s","其":"q","他":"t","尾":"w","专":"z","线":"x","机":"j","器":"q","人":"r","助":"z","手":"s","会":"h","员":"y","音":"y","乐":"y","手":"s","电":"d","脑":"n","屏":"p","幕":"m","摄":"s","像":"x","头":"t","打":"d","印":"y","扫":"s","描":"m","硬":"y","盘":"p","内":"n","存":"c","显":"x","卡":"k","显":"x","示":"s","键":"j","盘":"p","鼠":"s","标":"b","耳":"e","麦":"m","音":"y","箱":"x","充":"c","电":"d","宝":"b","手":"s","表":"b","平":"p","板":"b","电":"d","视":"s","盒":"h","子":"z","光":"g","猫":"m","交":"j","换":"h","无":"w","线":"x","中":"z","继":"j","桥":"q","接":"j","口":"k","协":"x","议":"y","证":"z","书":"s","密":"m","钥":"y","订":"d","阅":"y","会":"h","员":"y","视":"s","频":"p","直":"z","播":"b","下":"x","载":"z","上":"s","传":"c","同":"t","步":"b","监":"j","控":"k","日":"r","志":"z","数":"s","据":"j","库":"k","缓":"h","存":"c","队":"d","列":"l","任":"r","务":"w","定":"d","时":"s","提":"t","醒":"x","到":"d","期":"q"};
+const initials=v=>[...String(v||"")].map(c=>PYI[c]||(/[a-z0-9]/i.test(c)?c.toLowerCase():"")).join("");
+const ALIASES={cf:"cloudflare",vault:"vaultwarden 密码库",vps:"vps 服务器",domain:"域名",laptop:"笔记本",server:"服务器"};
+function fieldScore(text,q){const t=normQ(text);if(!t||!q)return 0;
+ // Greedy in-order alignment: partial matches count too, so the more query
+ // characters a node matches, the higher it ranks. Consecutive runs and
+ // full-query matches earn bonuses; gaps cost a little.
+ let ti=0,matched=0,run=0,bestRun=0,first=-1,last=-1,prevT=-2,prevQ=-2;
+ for(let qi=0;qi<q.length;qi++){const i=t.indexOf(q[qi],ti);if(i<0)continue;
+  matched++;if(first<0)first=i;last=i;
+  run=(i===prevT+1&&qi===prevQ+1)?run+1:1;bestRun=Math.max(bestRun,run);
+  prevT=i;prevQ=qi;ti=i+1}
+ if(!matched)return 0;
+ if(q.length===2&&matched<2)return 0;
+ if(q.length>=3&&matched/q.length<=2/3)return 0;
+ const span=last-first+1,gaps=span-matched;
+ let score=matched*20+bestRun*8+(matched===q.length?30:0)+(matched/t.length)*10-gaps*1.5;
+ if(t===q)score+=25;else if(t.startsWith(q))score+=12;
+ return score}
+function scoreNode(n,qRaw){const q=normQ(qRaw);if(!q)return 0;let best=0;
+ // Field bonus (not multiplier): a full match in the description still beats
+ // a weak partial match in the name, but equal matches rank name first.
+ best=Math.max(best,fieldScore(n.n,q)?fieldScore(n.n,q)+15:0);
+ best=Math.max(best,fieldScore(initials(n.n),q)?fieldScore(initials(n.n),q)+12:0);
+ best=Math.max(best,fieldScore(n.id,q)?fieldScore(n.id,q)+12:0);
+ if(ALIASES[n.id])best=Math.max(best,fieldScore(ALIASES[n.id],q)?fieldScore(ALIASES[n.id],q)+12:0);
+ best=Math.max(best,fieldScore(n.t,q)?fieldScore(n.t,q)+6:0,fieldScore(groupOf(n),q)?fieldScore(groupOf(n),q)+6:0);
+ best=Math.max(best,fieldScore(n.d,q));
+ return best}
+const matchNode=(n,q)=>scoreNode(n,q)>0;
+let _scoreQ=null,_scoreMap=null;
+function searchScores(q){if(_scoreQ===q&&_scoreMap)return _scoreMap;_scoreQ=q;_scoreMap=new Map(N.map(n=>[n.id,scoreNode(n,q)]));return _scoreMap}
+function bestMatch(q){let best=null,bs=0;for(const n of N){const s=scoreNode(n,q);if(s>bs||(s===bs&&s>0&&(deg()[n.id]||0)>(deg()[best?.id]||0))){best=n;bs=s}}return bs>0?best:null}
+// fuzzy-search:end
+const GROUP_ORDER=["云服务","设备","自托管","网络","凭证","代理"];
+const GROUP_ALIASES={"网上":"云服务","家里":"设备","服务":"自托管","账号凭证":"凭证"};
+const KNOWN_GROUP_STYLE={"云服务":{x:0,y:-277,c:"rgba(244,132,95,.06)"},"设备":{x:-521,y:277,c:"rgba(155,231,196,.055)"},"自托管":{x:277,y:277,c:"rgba(142,202,230,.055)"},"网络":{x:605,y:-277,c:"rgba(255,143,163,.06)"},"凭证":{x:-605,y:-277,c:"rgba(196,167,255,.06)"},"网上":{x:0,y:-277,c:"rgba(244,132,95,.06)"},"家里":{x:-521,y:277,c:"rgba(155,231,196,.055)"},"服务":{x:277,y:277,c:"rgba(142,202,230,.055)"},"账号凭证":{x:-605,y:-277,c:"rgba(196,167,255,.06)"},"代理":{x:605,y:-277,c:"rgba(255,143,163,.06)"},"其他":{c:"rgba(180,180,180,.05)"}};
+const cleanText=v=>String(v||"").trim().split(/\s+/).join(" ").slice(0,20);
+const cleanGroup=v=>GROUP_ALIASES[cleanText(v)]||cleanText(v);
+const groupOf=n=>typeof n.g==="string"?(cleanGroup(n.g)||"其他"):"其他";
+const hashHue=v=>[...v].reduce((a,c)=>a+c.charCodeAt(0)*37,0)%360;
+function groupNames(){const seen=[];for(const n of N){const g=groupOf(n);if(!seen.includes(g))seen.push(g)}
+ return [...GROUP_ORDER.filter(g=>seen.includes(g)),...seen.filter(g=>!GROUP_ORDER.includes(g)&&g!=="其他"),...(seen.includes("其他")?["其他"]:[])]}
+function groupLayout(){const names=groupNames(),custom=names.filter(g=>!GROUP_ORDER.includes(g)),out={};
+ // Desktop is wide, the stored layout is tall: stretch group anchors
+ // horizontally and compress vertically so fit-to-view uses the width
+ // instead of leaving the graph in the middle 40%. Mobile unchanged.
+ const sx=1,sy=1; // view transform handles desktop spread
+ for(const g of names){const cnt=N.filter(n=>groupOf(n)===g).length,r=77*Math.sqrt(cnt); // area ∝ node count
+  if(KNOWN_GROUP_STYLE[g]?.x!==undefined)out[g]={...KNOWN_GROUP_STYLE[g],x:KNOWN_GROUP_STYLE[g].x*sx,y:KNOWN_GROUP_STYLE[g].y*sy,r,cnt};
+  else{const i=custom.indexOf(g),a=(-90+(i+1)*360/(custom.length+1))*Math.PI/180;
+   out[g]={x:Math.cos(a)*520*sx,y:Math.sin(a)*420*sy,r,cnt,c:g==="其他"?KNOWN_GROUP_STYLE["其他"].c:`hsla(${hashHue(g)},70%,65%,.06)`}}}
+ return out}
+// Per-node layout slots: golden-angle spiral inside each group's allocated
+// ellipse (radius 77*sqrt(count), so bubble area tracks node count: the
+// 16-node service group gets ~4x the area of a 4-node group). Physics pulls
+// each node to its slot, which keeps bubbles separated and labels spaced;
+// dragging a node re-seats its slot where it was dropped.
+let _slots=null,_slotSig="",_slotOverride={};
+function groupSlots(){const sig=N.map(n=>n.id+":"+groupOf(n)+":"+(deg()[n.id]||0)).join("|");
+ if(_slots&&sig===_slotSig)return _slots;_slotSig=sig;_slots={};
+ const gl=groupLayout();
+ for(const gname of groupNames()){const g=gl[gname];
+  const ms=N.filter(n=>groupOf(n)===gname).sort((a,b)=>(deg()[b.id]||0)-(deg()[a.id]||0));
+  ms.forEach((n,i)=>{const r=g.r*Math.sqrt((i+.5)/ms.length),a=i*2.399963;
+   _slots[n.id]={x:g.x+Math.cos(a)*r*1.25,y:g.y+Math.sin(a)*r*.78}})}
+ for(const id in _slotOverride)if(_slots[id])_slots[id]=_slotOverride[id];
+ return _slots}
+// Node icons: hand-drawn vector glyphs (consistent 1.8-ish stroke, round caps)
+// instead of mixed emoji/unicode symbols, so every type looks like one set.
+function drawIcon(n,r,cx,cy){
+ const x=cx??n.x,y=cy??n.y,h=r*.54,u=h/10; // h=half-size, u=unit
+ ctx.save();ctx.translate(x,y);ctx.strokeStyle="rgba(20,20,24,.88)";ctx.fillStyle="rgba(20,20,24,.88)";
+ ctx.lineWidth=Math.max(1.5,r*.085);ctx.lineCap="round";ctx.lineJoin="round";
+ const P=(a,b)=>[a*u,b*u],line=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(...P(a,b));ctx.lineTo(...P(c,d));ctx.stroke()},
+ circ=(a,b,rr,fill)=>{ctx.beginPath();ctx.arc(a*u,b*u,rr*u,0,7);fill?ctx.fill():ctx.stroke()},
+ rr2=(a,b,w,hh,rad)=>{ctx.beginPath();ctx.roundRect(a*u,b*u,w*u,hh*u,rad*u);ctx.stroke()};
+ switch(n.t){
+  case "域名": // globe
+   circ(0,0,8.6);ctx.beginPath();ctx.ellipse(0,0,3.8*u,8.6*u,0,0,7);ctx.stroke();line(-8.6,0,8.6,0);break;
+  case "平台": // hexagon + core
+   ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/3*i-Math.PI/2;const[px,py]=P(Math.cos(a)*8.8,Math.sin(a)*8.8);i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath();ctx.stroke();circ(0,0,2.2,true);break;
+  case "服务": // gear
+   for(let i=0;i<6;i++){const a=Math.PI/3*i;line(Math.cos(a)*5.4,Math.sin(a)*5.4,Math.cos(a)*8.8,Math.sin(a)*8.8)}circ(0,0,5.2);circ(0,0,1.9,true);break;
+  case "设备": // phone
+   rr2(-4.6,-8.8,9.2,17.6,2.4);line(-4.6,5.6,4.6,5.6);circ(0,7.4,.9,true);break;
+  case "服务器": // rack
+   rr2(-8.6,-8.4,17.2,7.4,1.8);rr2(-8.6,1,17.2,7.4,1.8);circ(-5.4,-4.7,1.1,true);circ(-5.4,4.7,1.1,true);line(-1.6,-4.7,5.6,-4.7);line(-1.6,4.7,5.6,4.7);break;
+  case "代理": // swap arrows
+   line(-8,-3.6,6.4,-3.6);ctx.beginPath();ctx.moveTo(...P(3.4,-6.8));ctx.lineTo(...P(7.2,-3.6));ctx.lineTo(...P(3.4,-.4));ctx.stroke();
+   line(8,3.6,-6.4,3.6);ctx.beginPath();ctx.moveTo(...P(-3.4,.4));ctx.lineTo(...P(-7.2,3.6));ctx.lineTo(...P(-3.4,6.8));ctx.stroke();break;
+  case "账号": // person
+   circ(0,-3.8,3.9);ctx.beginPath();ctx.arc(0,8.8,6.4*u,Math.PI*1.15,Math.PI*1.85);ctx.stroke();break;
+  case "令牌": // key
+   circ(-3.8,-3.8,4.6);line(-.6,-.6,7.6,7.6);line(4.4,4.4,7.8,1.2);line(7,7,9.6,4.6);break;
+  case "邮件": // envelope
+   rr2(-8.8,-6.2,17.6,12.4,1.8);ctx.beginPath();ctx.moveTo(...P(-8.8,-5.4));ctx.lineTo(...P(0,1.6));ctx.lineTo(...P(8.8,-5.4));ctx.stroke();break;
+  case "存储": // database
+   ctx.beginPath();ctx.ellipse(0,-6,7.6*u,3*u,0,0,7);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(...P(-7.6,-6));ctx.lineTo(...P(-7.6,6));ctx.ellipse(0,6,7.6*u,3*u,0,Math.PI,0,true);ctx.lineTo(...P(7.6,-6));ctx.stroke();
+   ctx.beginPath();ctx.ellipse(0,0,7.6*u,3*u,0,Math.PI*.08,Math.PI*.92);ctx.stroke();break;
+  case "游戏": // gamepad
+   ctx.beginPath();ctx.roundRect(-9.2*u,-5.6*u,18.4*u,11.2*u,5.4*u);ctx.stroke();
+   line(-5.6,-2,-5.6,2);line(-7.6,0,-3.6,0);circ(4.6,-1.8,1.15,true);circ(7,1.4,1.15,true);break;
+  case "Worker": // cloud + bolt
+   ctx.beginPath();ctx.arc(-3.6*u,2.6*u,4.4*u,Math.PI*.55,Math.PI*1.45);
+   ctx.arc(.4*u,-1.8*u,5.2*u,Math.PI*.95,Math.PI*1.95);ctx.arc(4.8*u,2.6*u,3.8*u,Math.PI*1.35,Math.PI*.45);
+   ctx.closePath();ctx.stroke();
+   ctx.beginPath();ctx.moveTo(...P(1.2,-.6));ctx.lineTo(...P(-1.6,4.2));ctx.lineTo(...P(.8,4.2));ctx.lineTo(...P(-1,8.6));ctx.lineTo(...P(3.4,3));ctx.lineTo(...P(1,3));ctx.closePath();ctx.fill();break;
+  default: // custom type: first character, same weight
+   ctx.font="700 "+Math.max(11,r*.92)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText((n.t||"?")[0],0,1);ctx.textBaseline="alphabetic";
+ }
+ ctx.restore();
+}
+const COLORS={"域名":"#ffd166","平台":"#f4845f","Worker":"#7bd3f7","游戏":"#b8f26d","存储":"#c39bd3","邮件":"#f7a8b8","设备":"#9be7c4","服务":"#8ecae6","服务器":"#ffb454","代理":"#ff8fa3","账号":"#e0e0e0","令牌":"#ffe08a"};
+function step(drag){
+ for(const a of N)for(const b of N){if(a===b)continue;let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+500,f=3200/d2;a.vx+=dx*f/60;a.vy+=dy*f/60}
+ for(const [i,j] of E){const a=byId(i),b=byId(j);if(!a||!b)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-201)*.0015; // weak springs: slots own the layout
+  a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
+ const slots=groupSlots();for(const n of N){const t=slots[n.id];if(t&&n!==drag){n.vx+=(t.x-n.x)*.035;n.vy+=(t.y-n.y)*.035}
+  if(n===drag)continue;n.vx*=.82;n.vy*=.82;if(Math.abs(n.vx)<.02)n.vx=0;if(Math.abs(n.vy)<.02)n.vy=0;n.x+=n.vx;n.y+=n.vy}
+}
+let drag=null,impact=null,camAnim=null,dragSnapped=false;
+function panToNode(n){cancelAnimationFrame(camAnim?.raf);requestAnimationFrame(()=>{const dpr=devicePixelRatio,panelTop=detail.getBoundingClientRect().top||innerHeight,ty=Math.max(48,Math.min(innerHeight/3,panelTop-64)),tx=innerWidth/2;const a={n,t0:performance.now(),fox:ox,foy:oy};camAnim=a;const tick=t=>{if(camAnim!==a)return;const k=Math.min(1,(t-a.t0)/380),e=1-Math.pow(1-k,3),tox=tx*dpr-px(n)*scale*dpr,toy=ty*dpr-py(n)*scale*dpr;ox=a.fox+(tox-a.fox)*e;oy=a.foy+(toy-a.foy)*e;if(k<1)a.raf=requestAnimationFrame(tick);else camAnim=null};a.raf=requestAnimationFrame(tick)})}
+function impactSet(){if(!impact)return null;const s=new Set([impact]);let changed=true;
+ while(changed){changed=false;for(const [a,b,rel] of E)if(rel!=="有关"&&s.has(b)&&!s.has(a)){s.add(a);changed=true}}return s}
+function draw(){
+ degDirty();step(drag);ctx.clearRect(0,0,W,H);{const bg=ctx.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);bg.addColorStop(0,"#17181d");bg.addColorStop(1,"#0e0f12");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)}ctx.save();ctx.translate(ox,oy);ctx.scale(scale*devicePixelRatio,scale*devicePixelRatio);
+ const gl=groupLayout(),_glabs=[];for(const gname of groupNames()){const g=gl[gname],ms=N.filter(n=>groupOf(n)===gname);if(!ms.length)continue;
+  const xs=ms.map(px),ys=ms.map(py),pad=26,x0=Math.min(...xs)-pad,y0=Math.min(...ys)-pad-22,x1=Math.max(...xs)+pad,y1=Math.max(...ys)+pad;
+  ctx.fillStyle=g.c;ctx.strokeStyle="rgba(255,255,255,.08)";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x0,y0,x1-x0,y1-y0,22);ctx.fill();ctx.stroke();
+  _glabs.push({t:gname+" · "+ms.length,x0,y0,x1,y1})}
+ const imp=impactSet(),_placed=N.map(n=>({x:px(n)-radius(n)*.75,y:py(n)-radius(n)*.75,w:radius(n)*1.5,h:radius(n)*1.5}));
+ for(const [i,j,rel] of E){const a=byId(i),b=byId(j);if(!a||!b)continue;const hot=sel&&(i===sel.id||j===sel.id);
+  const impHot=imp&&rel!=="有关"&&imp.has(i)&&imp.has(j);
+  ctx.strokeStyle=impHot?"rgba(255,90,60,.95)":hot?"rgba(255,209,102,.95)":"rgba(255,255,255,.17)";ctx.lineWidth=impHot?3:hot?2.4:1.1;ctx.lineCap="round";
+  ctx.globalAlpha=imp?(impHot?1:.1):1;
+  ctx.beginPath();ctx.moveTo(px(a),py(a));ctx.lineTo(px(b),py(b));ctx.stroke();
+  const ang=Math.atan2(py(b)-py(a),px(b)-px(a)),rb=radius(b)+3,ax=px(b)-Math.cos(ang)*rb,ay=py(b)-Math.sin(ang)*rb;
+  ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ax,ay);
+  ctx.lineTo(ax-Math.cos(ang-.42)*8,ay-Math.sin(ang-.42)*8);ctx.lineTo(ax-Math.cos(ang+.42)*8,ay-Math.sin(ang+.42)*8);ctx.fill();ctx.globalAlpha=1;
+  const lab=rel&&rel!=="有关"?rel:null;if(lab&&(hot||scale>.75)){ctx.font="11px system-ui";ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="rgba(14,15,18,.85)";ctx.strokeText(lab,(px(a)+px(b))/2,(py(a)+py(b))/2-5);ctx.fillStyle="rgba(255,255,255,.55)";ctx.fillText(lab,(px(a)+px(b))/2,(py(a)+py(b))/2-5)}}
+ const q=document.getElementById("q").value.trim();const scores=q?searchScores(q):null;const maxSc=scores?Math.max(0,...scores.values()):0;
+ for(const n of N){const r=radius(n),sc=scores?scores.get(n.id)||0:0;ctx.globalAlpha=q?(sc?(sc>=maxSc*.85?1:sc>=maxSc*.6?.75:sc>=maxSc*.4?.55:.38):.14):1;
+  if(imp&&!imp.has(n.id))ctx.globalAlpha=Math.min(ctx.globalAlpha,.15);
+  ctx.fillStyle=imp&&imp.has(n.id)?(n.id===impact?"#ff5252":"#ff8a3d"):COLORS[n.t]||`hsl(${[...(n.t||"服务")].reduce((a,c)=>a+c.charCodeAt(0)*37,0)%360} 70% 72%)`;ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=10;ctx.shadowOffsetY=3;ctx.beginPath();ctx.arc(px(n),py(n),r,0,7);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;if(sel===n){ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(px(n),py(n),r+3.5,0,7);ctx.stroke()}
+  drawIcon(n,r,px(n),py(n));
+  if(n.e){const days=daysUntil(n.e);ctx.strokeStyle=days<0?"#ff5252":days<90?"#ffb454":"#8a8a5a";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(px(n),py(n),r+6,0,7);ctx.stroke()}
+  ctx.globalAlpha=1}
+ // Labels: try to show every label at fit zoom. Screen-constant ~12px text,
+ // priority = selected/search hit > expiry > degree; a lower-priority label
+ // is skipped only when its box would overlap an already-placed label.
+ {const placed=_placed,fs=Math.min(20,Math.max(10,11/scale)); // ~11px screen text at fit
+  const cand=[...N].sort((a,b)=>((sel===b)-(sel===a))+(((q&&(scores?.get(b.id)||0)>0))-((q&&(scores?.get(a.id)||0)>0)))+((!!b.e)-(!!a.e))+((deg()[b.id]||0)-(deg()[a.id]||0)));
+  ctx.textAlign="center";
+  for(const n of cand){const r=radius(n),sc=scores?scores.get(n.id)||0:0;
+   ctx.font="600 "+fs+"px system-ui";const w=ctx.measureText(n.n).width+4,h=fs*(n.e?2.05:1.12);
+   const overlaps=(xx,yy)=>placed.some(b=>xx<b.x+b.w&&xx+w>b.x&&yy<b.y+b.h&&yy+h>b.y);
+   const candPos=[[px(n)-w/2,py(n)+r+3],[px(n)-w/2,py(n)-r-3-h],
+    [px(n)+r+3,py(n)-h/2],[px(n)-r-3-w,py(n)-h/2]];
+   const pos=candPos.find(([xx,yy])=>!overlaps(xx,yy))||candPos[0];
+   let ly=pos[1];const box={x:pos[0],y:ly,w,h};
+   if(overlaps(pos[0],ly)&&sel!==n&&!(q&&sc>0))continue;
+   placed.push(box);
+   ctx.globalAlpha=q?(sc?1:.25):(imp&&!imp.has(n.id)?.3:1);
+   ctx.lineWidth=4.5/scale;ctx.strokeStyle="rgba(14,15,18,.88)";
+   ctx.strokeText(n.n,box.x+w/2,ly+fs*.85);ctx.fillStyle="#f2f2f4";ctx.fillText(n.n,box.x+w/2,ly+fs*.85);
+   if(n.e){const days=daysUntil(n.e);ctx.font="600 "+(fs*.92)+"px system-ui";ctx.lineWidth=4/scale;ctx.strokeStyle="rgba(14,15,18,.92)";
+    const t=days<0?"已过期":days+"天后到期";ctx.strokeText(t,box.x+w/2,ly+fs*1.9);ctx.fillStyle=days<0?"#ff8a80":"#ffb454";ctx.fillText(t,box.x+w/2,ly+fs*1.9)}}
+  ctx.globalAlpha=1}
+ // Group labels: top layer, offset to the first hull corner/edge spot that
+ // does not cover a node circle or node label.
+ ctx.textAlign="left";for(const L of _glabs){const gfs=Math.min(20,Math.max(10,11.5/scale));ctx.font="700 "+gfs+"px system-ui";
+  const gw=ctx.measureText(L.t).width+gfs*1.4,gh=gfs*1.7;
+  const cand=[[L.x0+10,L.y0+8],[(L.x0+L.x1-gw)/2,L.y0+8],[L.x1-gw-10,L.y0+8],
+   [L.x0+10,L.y1-gh-8],[L.x1-gw-10,L.y1-gh-8],[L.x0+10,L.y0-gh-6]];
+  const hit=([x,y])=>_placed.some(b=>x<b.x+b.w&&x+gw>b.x&&y<b.y+b.h&&y+gh>b.y);
+  const [lx,ly]=cand.find(c=>!hit(c))||cand[0];_placed.push({x:lx,y:ly,w:gw,h:gh});
+  ctx.fillStyle="rgba(16,17,20,.88)";ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(lx,ly,gw,gh,gh/2);ctx.fill();ctx.stroke();
+  ctx.fillStyle="rgba(255,255,255,.97)";ctx.fillText(L.t,lx+gfs*.7,ly+gh*.72)}
+ ctx.restore();requestAnimationFrame(draw)}
+draw();
+// gestures: drag node / pan / pinch
+const ptrs=new Map();let pinch0=null,pan0=null,moved=false,dragOff=null;
+const toWorld=(x,y)=>({x:(x*devicePixelRatio-ox)/(scale*devicePixelRatio*VK().x),y:(y*devicePixelRatio-oy)/(scale*devicePixelRatio*VK().y)});
+// Screen-space hit test: every node is tappable within at least 30 CSS px on
+// screen, however far zoomed out. In world units that is 30/scale; the node's
+// own radius (+8 padding) wins when zoomed in. Nearest centre wins overlaps.
+function pickNode(x,y){const w=toWorld(x,y);let best=null,bd=Infinity;
+ for(const n of N){const d=Math.hypot((n.x-w.x)*VK().x,(n.y-w.y)*VK().y);
+  if(d<=Math.max(radius(n)+8,30/scale)&&d<bd){best=n;bd=d}}
+ return best}
+cv.addEventListener("pointerdown",e=>{_userCam=true;camAnim=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+ if(ptrs.size===2){if(drag&&moved)save(true,true);const p=[...ptrs.values()];pinch0={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),s:scale};drag=null;dragOff=null}
+ else{const w=toWorld(e.clientX,e.clientY);drag=edit.style.display==="block"?null:pickNode(e.clientX,e.clientY);dragOff=drag?{x:drag.x-w.x,y:drag.y-w.y}:null;pan0={x:e.clientX,y:e.clientY,ox,oy}}});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===2&&pinch0){const p=[...ptrs.values()],cx=(p[0].x+p[1].x)/2,cy=(p[0].y+p[1].y)/2,w=toWorld(cx,cy);scale=Math.min(3,Math.max(.15,pinch0.s*Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/pinch0.d));ox=cx*devicePixelRatio-w.x*VK().x*scale*devicePixelRatio;oy=cy*devicePixelRatio-w.y*VK().y*scale*devicePixelRatio;moved=true;return}
+ if(drag){if(!moved&&pan0&&Math.abs(e.clientX-pan0.x)+Math.abs(e.clientY-pan0.y)<=6)return;const w=toWorld(e.clientX,e.clientY);if(!dragSnapped){snapshot();dragSnapped=true}drag.x=w.x+(dragOff?dragOff.x:0);drag.y=w.y+(dragOff?dragOff.y:0);drag.vx=drag.vy=0;moved=true}
+ else if(pan0){ox=pan0.ox+(e.clientX-pan0.x)*devicePixelRatio;oy=pan0.oy+(e.clientY-pan0.y)*devicePixelRatio;if(Math.abs(e.clientX-pan0.x)+Math.abs(e.clientY-pan0.y)>6)moved=true}});
+cv.addEventListener("pointerup",e=>{ptrs.delete(e.pointerId);
+ if(ptrs.size>0)return;
+ if(!moved&&drag)showDetail(drag);else if(!moved&&!drag){if(edit.style.display==="block"&&!guardLeave())return;hidePanels()}
+ if(moved&&drag){_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}
+ drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
+cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);if(moved&&drag){_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
+cv.addEventListener("wheel",e=>{_userCam=true;camAnim=null;e.preventDefault();const w=toWorld(e.clientX,e.clientY);scale=Math.min(3,Math.max(.15,scale*(e.deltaY<0?1.1:.9)));ox=e.clientX*devicePixelRatio-w.x*VK().x*scale*devicePixelRatio;oy=e.clientY*devicePixelRatio-w.y*VK().y*scale*devicePixelRatio},{passive:false});
+const detail=document.getElementById("detail"),edit=document.getElementById("edit");
+let detailRelOpenId=null; // relations start collapsed for each newly opened node
+function hideAll(){detail.style.display=edit.style.display=document.getElementById("listp").style.display=document.getElementById("cfgp").style.display="none"}
+function syncExp(){document.body.classList.toggle("has-exp",!!window._expHas&&curView==="graph"&&!searchOpen)}
+function setNav(v){curView=v;document.body.className=document.body.className.replace(/\bcur-\w+\b/g,"").trim();document.body.classList.add("cur-"+v);if(searchOpen)document.body.classList.add("search-open");document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.view===v));syncExp()}
+function hidePanels(){closeSearch(false);hideAll();sel=null;impact=null;detailRelOpenId=null;curView="graph";setNav("graph")}
+let searchOpen=false;
+function closeSearch(restoreNav=true){if(!searchOpen)return;searchOpen=false;document.body.classList.remove("search-open");
+ const q=document.getElementById("q");q.value="";q.blur();const qc=document.getElementById("qclear");if(qc)qc.style.display="none";
+ const qh=document.getElementById("qhint");if(qh)qh.style.display="none";
+ if(restoreNav)setNav(curView);else syncExp()}
+function openSearch(){if(searchOpen){closeSearch();return}
+ if(!guardLeave())return;
+ hideAll();sel=null;impact=null;detailRelOpenId=null;curView="graph";
+ searchOpen=true;panelOpenMark();document.body.classList.add("search-open");setNav("search");curView="graph";syncExp();
+ setTimeout(()=>document.getElementById("q").focus(),60)}
+let dirtyCheck=null; // returns true when current form has unsaved changes
+function guardLeave(){if(!dirtyCheck||!dirtyCheck()){dirtyCheck=null;return true}
+ if(confirm("还没保存，离开就没了。确定离开？")){dirtyCheck=null;return true}return false}
+window.guardLeave=guardLeave;
+let curView="graph";
+function setView(v){
+ if(v==="search"){openSearch();return}
+ if(v===curView&&v!=="graph"&&!searchOpen)return; // re-tapping current tab must not wipe the form
+ if(v==="edit"&&!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}
+ if(!guardLeave())return;
+ closeSearch(false);curView=v;setNav(v);
+ if(v==="graph")hidePanels();else if(v==="list")showList();else if(v==="edit")showEdit(null);else if(v==="settings")showConfig()}
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>setView(b.dataset.view));
+window.toggleImpact=id=>{impact=impact===id?null:id;showDetail(byId(id))};
+function impactChain(rootId){ // BFS levels: who breaks, layer by layer, with path
+ const seen=new Map([[rootId,0]]),parent=new Map(),levels=[];let frontier=[rootId];
+ while(frontier.length){const next=[];
+  for(const cur of frontier)for(const [a,b,rel] of E){
+   if(rel==="有关"||b!==cur||seen.has(a)||!byId(a))continue;
+   seen.set(a,levels.length+1);parent.set(a,{via:cur,rel});next.push(a)}
+  if(next.length)levels.push(next);frontier=next}
+ const pathOf=id=>{const parts=[];let cur=id;while(cur!==rootId&&parent.has(cur)){parts.unshift(byId(cur).n);cur=parent.get(cur).via}parts.unshift(byId(rootId).n);return parts.join(" → ")};
+ return levels.map((ids,i)=>({level:i+1,rows:ids.map(id=>({id,rel:parent.get(id).rel,via:parent.get(id).via,path:pathOf(id)}))}))}
+function impactHtml(n){if(impact!==n.id)return "";
+ const lv=impactChain(n.id),total=lv.reduce((a,l)=>a+l.rows.length,0);
+ if(!total)return `<div class="impactbox"><h4>${esc(n.n)} 挂了影响谁</h4><div class="muted">没有东西依赖它，挂了不连累别人</div></div>`;
+ return `<div class="impactbox"><h4>${esc(n.n)} 挂了影响 ${total} 个</h4>`+lv.map(l=>
+  `<div class="impactlvl">第${l.level}层${l.level===1?"（直接）":""}</div>`+l.rows.map(r=>
+   `<button type="button" class="impactrow" onclick="jump('${r.id}')"><b>${esc(byId(r.id).n)}</b> <span class="muted">—${esc(r.rel)}→ ${esc(byId(r.via).n)}${l.level>=2?` · 路径 ${esc(r.path)}`:""}</span></button>`).join("")).join("")+"</div>"}
+window.toggleDetailRels=()=>{const box=document.getElementById("detail-rels"),btn=document.getElementById("detail-relhead");if(!box||!btn||btn.disabled)return;
+ const open=box.hidden;box.hidden=!open;btn.classList.toggle("open",open);btn.setAttribute("aria-expanded",String(open));detailRelOpenId=open&&sel?sel.id:null;
+ if(open&&sel)requestAnimationFrame(()=>panToNode(sel))};
+function showDetail(n){panelOpenMark();closeSearch(false);if(edit.style.display==="block"||document.getElementById("cfgp").style.display==="block"){if(!guardLeave())return}if(impact&&impact!==n.id)impact=null;if(detailRelOpenId!==n.id)detailRelOpenId=null;sel=n;hideAll();setNav("graph");detail.style.display="block";
+ const relEdges=E.filter(([a,b])=>(a===n.id||b===n.id)&&byId(a===n.id?b:a)),relOpen=detailRelOpenId===n.id&&relEdges.length>0;
+ detail.innerHTML=`<h3>${esc(n.n)} <span class="muted">${esc(n.t===groupOf(n)?n.t:n.t+" · "+groupOf(n))}</span></h3>
+ <div class="muted desc">${esc(n.d||"")}${n.d?" · ":""}${n.e?`<span class="exp">到期 ${n.e}（${daysUntil(n.e)<0?"已过期 "+(-daysUntil(n.e))+" 天":"还剩 "+daysUntil(n.e)+" 天"}）</span>`:n.no_expiry?`无期`:`<span class="exp">到期未填，编辑时补选</span>`}</div>
+ <button type="button" id="detail-relhead" class="relhead${relOpen?" open":""}" aria-expanded="${relOpen}" aria-controls="detail-rels" onclick="toggleDetailRels()"${relEdges.length?"":" disabled"}><span>关系 · ${relEdges.length}条</span><span class="arrow">▸</span></button>
+ <div class="reltags" id="detail-rels"${relOpen?"":" hidden"}>${relEdges.map(([a,b,rel])=>{const o=byId(a===n.id?b:a);
+   const txt=a===n.id?`→ ${o.n} · ${rel||"有关"}`:`${o.n} · ${rel||"有关"}→我`;
+   return `<button type="button" class="tag" onclick="jump('${o.id}')">${esc(txt)}</button>`}).join("")}</div>
+ ${impactHtml(n)}
+ <div class="detailbar"><button onclick="toggleImpact('${n.id}')" style="${impact===n.id?"border-color:#ff8a3d;color:#ff8a3d;background:#2e1c10;font-weight:700":""}">${impact===n.id?"取消高亮":"影响谁"}</button><button onclick="showEdit('${n.id}')">编辑</button><button onclick="hidePanels()">关闭</button></div>`;panToNode(n)}
+window.jump=id=>{const n=byId(id);if(n)showDetail(n)};
+window.hidePanels=hidePanels;
+window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.display==="block"&&!guardLeave())return;if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const n=id?byId(id):{id:"n"+Date.now()+Math.floor(Math.random()*1e6),n:"",t:"服务",d:"",e:"",no_expiry:false,g:""};hideAll();setNav("edit");edit.style.display="block";edit.scrollTop=0;
+ const types=[...new Set([...N.map(m=>m.t),n.t].map(v=>(v||"").trim()).filter(Boolean))];
+ const curGroup=groupOf(n);
+ const groups=groupNames();if(!groups.includes(curGroup))groups.splice(groups.includes("其他")?groups.length-1:groups.length,0,curGroup);
+ const linkInfo=m=>{const ex=E.find(([a,b])=>(a===n.id&&b===m.id)||(a===m.id&&b===n.id));return{ex,on:!!ex,rel:(ex&&ex[2])||"有关"}};
+ const others=N.filter(m=>m.id!==n.id).map(m=>({m,...linkInfo(m)}));
+ const relGroups=groupNames().map(g=>({g,rows:others.filter(o=>groupOf(o.m)===g).sort((a,b)=>(b.on-a.on)||a.m.n.localeCompare(b.m.n,"zh"))})).filter(x=>x.rows.length);
+ const linkedCount=others.filter(o=>o.on).length;
+ edit.innerHTML=`<h3>${id?"改一下":"加个东西"}</h3>
+
+ <label>名称</label><input id="f_n" maxlength="60" value="${esc(n.n)}" autocomplete="off">
+ <div class="twocol"><div><label>类型（点选或自己写）</label><input id="f_t" value="${esc(n.t)}" maxlength="20" autocomplete="off">
+ <div class="chips" id="f_tchips">${types.map(t=>`<button type="button" class="chip${t===n.t?" on":""}" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>
+ <div><label>分组（点选或自己写）</label><input id="f_g" value="${esc(curGroup)}" maxlength="20" autocomplete="off">
+ <div class="chips" id="f_gchips">${groups.map(g=>`<button type="button" class="chip${g===curGroup?" on":""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div></div></div>
+ <label>一句话说明（可空）</label><textarea id="f_d" rows="1" maxlength="500">${esc(n.d||"")}</textarea>
+ <label>到期（必选）</label><div class="row">
+ <button type="button" id="f_exp_none">无期</button>
+ <button type="button" id="f_exp_date">选日期</button></div>
+ <input id="f_e" type="date" value="${n.e||""}" style="display:none">
+ <label>它和谁有关？已连 <span id="f_linkcount">${linkedCount}</span> 个 <span class="muted">（默认同组+已连，搜索看全部）</span></label>
+ <input id="f_linkq" placeholder="搜索全部节点" autocomplete="off" style="margin-bottom:6px">
+ <div id="f_links">${relGroups.map(({g,rows})=>`<div class="linkgroup" data-group="${esc(g)}">${esc(g)}</div>`+rows.map(({m,on,rel,ex})=>
+   `<div class="linkrow${on?" on":""}" data-name="${esc(m.n)}" data-group="${esc(g)}" data-linked="${on?1:0}" data-same="${g===curGroup?1:0}"><input type="checkbox" class="f_link" value="${esc(m.id)}" ${on?"checked":""}><span style="flex:1">${esc(m.n)} <span class="muted">${ex?(ex[0]===n.id?"我 → 对方":"对方 → 我"):"我 → 对方"}</span></span><select class="f_rel" data-id="${esc(m.id)}" style="width:96px;flex:none">${RELS.map(r=>`<option ${rel===r?"selected":""}>${r}</option>`).join("")}</select></div>`).join("")).join("")}
+ <div id="f_linknone" class="muted" style="display:none;padding:8px">没有匹配的</div></div>
+ <div class="editbar">${id?`<button id="f_del">删掉它</button>`:""}<button id="f_cancel">取消</button><button id="f_save">保存</button></div>`;
+ // type chips
+ const tInput=document.getElementById("f_t");
+ const paintT=()=>document.querySelectorAll("#f_tchips .chip").forEach(c=>c.classList.toggle("on",c.dataset.t===tInput.value.trim()));
+ document.querySelectorAll("#f_tchips .chip").forEach(c=>c.onclick=()=>{tInput.value=c.dataset.t;paintT()});
+ tInput.addEventListener("input",paintT);
+ // group chips: tap to fill, or type any new group
+ const gInput=document.getElementById("f_g");
+ const paintG=()=>document.querySelectorAll("#f_gchips .chip").forEach(c=>c.classList.toggle("on",c.dataset.g===gInput.value.trim()));
+ document.querySelectorAll("#f_gchips .chip").forEach(c=>c.onclick=()=>{gInput.value=c.dataset.g;paintG()});
+ gInput.addEventListener("input",paintG);
+ // expiry segmented
+ let expChoice=n.e?"date":(n.no_expiry?"none":null);
+ const paintExp=()=>{const a=document.getElementById("f_exp_none"),b=document.getElementById("f_exp_date");
+  const base="min-height:44px;padding:10px 0;font-size:15px;border-radius:12px";
+  a.style.cssText=base+(expChoice==="none"?";background:#1d5c7a;border-color:#7bd3f7;color:#fff;font-weight:700":"");
+  b.style.cssText=base+(expChoice==="date"?";background:#1d5c7a;border-color:#7bd3f7;color:#fff;font-weight:700":"");
+  document.getElementById("f_e").style.display=expChoice==="date"?"block":"none"};
+ document.getElementById("f_exp_none").onclick=()=>{expChoice="none";paintExp()};
+ document.getElementById("f_exp_date").onclick=()=>{expChoice="date";paintExp()};
+ paintExp();
+ const fd=document.getElementById("f_d");const growD=()=>{fd.style.height="auto";fd.style.height=Math.min(96,fd.scrollHeight)+"px"};fd.addEventListener("focus",growD);fd.addEventListener("input",growD);
+ // relation filter + highlight + count
+ const paintLinks=()=>{let c=0;document.querySelectorAll(".linkrow").forEach(r=>{const on=r.querySelector(".f_link").checked;r.classList.toggle("on",on);if(on)c++});document.getElementById("f_linkcount").textContent=c};
+ document.querySelectorAll(".f_link").forEach(cb=>cb.addEventListener("change",paintLinks));
+ const filterLinks=()=>{const q=document.getElementById("f_linkq").value.trim().toLowerCase();let shown=0;const visGroups=new Set();
+  document.querySelectorAll(".linkrow").forEach(r=>{const hit=q?(r.dataset.name.toLowerCase().includes(q)||r.dataset.group.toLowerCase().includes(q)):(r.dataset.linked==="1"||r.dataset.same==="1"||r.querySelector(".f_link").checked);r.style.display=hit?"flex":"none";if(hit){shown++;visGroups.add(r.dataset.group)}});
+  document.querySelectorAll(".linkgroup").forEach(h=>h.style.display=visGroups.has(h.dataset.group)?"block":"none");
+  document.getElementById("f_linknone").style.display=shown?"none":"block"};
+ document.getElementById("f_linkq").addEventListener("input",filterLinks);filterLinks();
+ // Enter in name/type/filter must not submit anything
+ ["f_n","f_t","f_g","f_linkq"].forEach(i=>document.getElementById(i).addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault()}));
+ if(!id)setTimeout(()=>document.getElementById("f_n").focus(),60);
+ const editState=()=>JSON.stringify([document.getElementById("f_n").value,tInput.value,gInput.value,document.getElementById("f_d").value,expChoice,document.getElementById("f_e").value,
+  [...document.querySelectorAll(".linkrow")].map(r=>[r.querySelector(".f_link").checked,r.querySelector(".f_rel").value])]);
+ const editInit=editState();dirtyCheck=()=>edit.style.display==="block"&&editState()!==editInit;
+ document.getElementById("f_cancel").onclick=()=>{if(guardLeave())hidePanels()};
+ document.getElementById("f_save").onclick=()=>{
+  if(!document.getElementById("f_n").value.trim()){toast("名称还没填",3000);document.getElementById("f_n").focus();return}
+  if(!expChoice){toast("到期必选：无期，还是选日期？",3000);return}
+  if(expChoice==="date"&&!document.getElementById("f_e").value){toast("选了日期就把日期填上",3000);return}
+  snapshot();dirtyCheck=null;
+  n.n=document.getElementById("f_n").value.trim();n.t=cleanText(tInput.value)||"服务";
+  n.d=document.getElementById("f_d").value;n.e=expChoice==="date"?document.getElementById("f_e").value:null;n.no_expiry=expChoice==="none";n.g=cleanGroup(gInput.value)||"其他";
+  if(!byId(n.id)){n.x=0;n.y=0;N.push(n);layout()}
+  const old=E.filter(([a,b])=>a===n.id||b===n.id);
+  E=E.filter(([a,b])=>a!==n.id&&b!==n.id);
+  document.querySelectorAll(".f_link:checked").forEach(cb=>{const l=cb.value;
+   const rel=document.querySelector(`.f_rel[data-id="${l}"]`).value;
+   const ex=old.find(([a,b])=>(a===n.id&&b===l)||(a===l&&b===n.id));
+   E.push(ex?[ex[0],ex[1],rel]:[n.id,l,rel])});
+  save();showDetail(n)};
+ const del=document.getElementById("f_del");if(del)del.onclick=()=>{if(confirm("删除 "+n.n+"？删了可以撤销上一步")){snapshot();dirtyCheck=null;N=N.filter(m=>m.id!==n.id);E=E.filter(([a,b])=>a!==n.id&&b!==n.id);save();hidePanels()}}};
+let listFilter="全部";
+function showList(){panelOpenMark();const lp=document.getElementById("listp");hideAll();setNav("list");lp.style.display="block";
+ const sortKey=n=>n.e?n.e:(n.no_expiry?"9999-2":"9999-1");
+ const filters=["全部",...groupNames()];if(!filters.includes(listFilter))listFilter="全部";
+ const shown=N.filter(n=>listFilter==="全部"||groupOf(n)===listFilter);
+ lp.innerHTML="<h3>资产清单（按到期排）</h3>"+`<div class="listfilters">${filters.map(g=>`<button type="button" class="chip${g===listFilter?" on":""}" data-g="${esc(g)}">${esc(g)}${g==="全部"?"":" · "+N.filter(n=>groupOf(n)===g).length}</button>`).join("")}</div>`+(shown.length?"":"<div class=\"muted\">这一组还没有东西。</div>")+[...shown].sort((a,b)=>sortKey(a).localeCompare(sortKey(b))).map(n=>
+ `<div class="listrow" onclick="jump('${n.id}')"><b>${esc(n.n)}</b> <span class="muted">${esc(n.t)} · 连线${deg()[n.id]||0}</span>${n.e?` <span class="exp">到期 ${n.e}（${daysUntil(n.e)<0?"已过期 "+(-daysUntil(n.e))+" 天":"还剩 "+daysUntil(n.e)+" 天"}）</span>`:n.no_expiry?` <span class="muted">无期</span>`:` <span class="exp">到期未填</span>`}<br><span class="muted">${esc(n.d||"")}</span></div>`).join("");
+ lp.querySelectorAll(".listfilters .chip").forEach(c=>c.onclick=()=>{listFilter=c.dataset.g;showList()})};
+function fit(){if(!N.length)return;
+ // Bounds include node radius, group hull padding and label space below.
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+ for(const n of N){const r=radius(n);x0=Math.min(x0,px(n)-r-40);x1=Math.max(x1,px(n)+r+40);y0=Math.min(y0,py(n)-r-56);y1=Math.max(y1,py(n)+r+52)}
+ // Safe area from the real nav / expiry strip / search bar rects, so the
+ // graph never hides behind them on desktop or mobile.
+ const nav=document.getElementById("nav").getBoundingClientRect();
+ let bottom=innerHeight-nav.top+10;
+ for(const id of["expstrip","searchbar"]){const el=document.getElementById(id);
+  if(el&&getComputedStyle(el).display!=="none"){const rc=el.getBoundingClientRect();
+   if(rc.height&&rc.bottom>innerHeight/2)bottom=Math.max(bottom,innerHeight-rc.top+10)}}
+ const top=14,left=14,right=14,availW=Math.max(200,innerWidth-left-right),availH=Math.max(200,innerHeight-top-bottom);
+ scale=Math.max(.12,Math.min(1.6,Math.min(availW/(x1-x0),availH/(y1-y0))));
+ ox=(left+availW/2)*devicePixelRatio-(x0+x1)/2*scale*devicePixelRatio;
+ oy=(top+availH/2)*devicePixelRatio-(y0+y1)/2*scale*devicePixelRatio}
+window.fit=fit;setTimeout(()=>{if(!_userCam)fit()},600);setTimeout(()=>{if(!_userCam)fit()},1600);setTimeout(()=>{if(!_userCam)fit()},3200);
+// Relayout: seed every node around its group anchor (hubs near the centre,
+// golden-angle spiral so members spread evenly), then let the normal force
+// step converge. Positions only — saved with X-Position-Only, undoable.
+function relayout(){
+ if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}
+ if(!N.length){toast("还没有节点");return}
+ if(!confirm("按分组重新排布所有节点？手动摆的位置会被覆盖，可用设置里撤销恢复。"))return;
+ snapshot();degDirty();_slotOverride={};_slots=null;
+ const slots=groupSlots();
+ for(const n of N){const t=slots[n.id];if(t){n.x=t.x;n.y=t.y}n.vx=0;n.vy=0}
+ for(let i=0;i<900;i++)step(null);
+ N.forEach(n=>{n.vx=0;n.vy=0});
+ sel=null;impact=null;hidePanels();fit();save(true,true);toast("已按分组重排")}
+window.relayout=relayout;
+const qEl=document.getElementById("q");
+const qClear=document.getElementById("qclear");
+const qHint=document.getElementById("qhint");
+function paintQHint(){const q=qEl.value.trim();qClear.style.display=qEl.value?"block":"none";
+ if(!q){qHint.style.display="none";return}
+ const ms=N.map(n=>({n,s:scoreNode(n,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||(deg()[b.n.id]||0)-(deg()[a.n.id]||0));
+ qHint.style.display="block";
+ qHint.innerHTML=ms.length?`回车跳到：<b>${esc(ms[0].n.n)}</b>${ms.length>1?`（另有 ${ms.length-1} 个匹配）`:""}`
+  +`<div class="qcands">${ms.slice(0,5).map(x=>`<button type="button" class="qcand" onclick="pickCand('${x.n.id}')"><span>${esc(x.n.n)}</span><span class="muted">${esc(groupOf(x.n))}</span></button>`).join("")}</div>`
+  :"没找到，换个说法试试"}
+window.pickCand=id=>{closeSearch(false);jumpCenter(id)};
+qEl.addEventListener("input",paintQHint);
+qClear.onclick=()=>{qEl.value="";paintQHint();qEl.focus()};
+if(window.visualViewport){const vv=()=>{const kb=Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop);document.documentElement.style.setProperty("--kb",kb+"px")};visualViewport.addEventListener("resize",vv);visualViewport.addEventListener("scroll",vv)}
+addEventListener("keydown",e=>{const tag=(e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;
+ if(e.key==="/"){e.preventDefault();if(!searchOpen)openSearch()}
+ else if(e.key==="f"||e.key==="F")fit()});
+qEl.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=qEl.value.trim();if(!q)return;
+ const n=bestMatch(q);if(n){closeSearch(false);jumpCenter(n.id)}
+ else toast("没找到，换个说法试试",3000)});
+function doBackup(){try{localStorage.setItem("assetmap-backup",JSON.stringify({N,E}))}catch(e){}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({N,E},null,1)],{type:"application/json"}));
+ a.download="asset-map-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("备份文件已下载")}
+function undoLast(){if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const last=undoStack.pop();if(!last){toast("没有可撤销的");return}const d=JSON.parse(last);N=d.N;E=normE(d.E);layout();positionsDirty=true;save(true);hidePanels();toast("已撤销")}window.undoLast=undoLast;
+function doExport(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({_说明:"资产地图数据。N=节点数组{id唯一标识勿改,n名称,t类型(自由文本),g分组(自由文本，空=其他),d说明,e到期日YYYY-MM-DD可空,x/y位置可忽略}；E=连线数组[起点id,终点id,关系]，关系∈运行在/依赖/托管于/备份到/登录用/有关，读法「A —关系→ B」。改完把整个文件发回，用户在设置里从文件恢复导入。不要编造到期日，不知道就留空。",N,E},null,1)],{type:"application/json"}));a.download="asset-map.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+document.getElementById("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}if(!guardLeave())return;f.text().then(t=>{try{const d=JSON.parse(t);
+ if(!Array.isArray(d.N)||!Array.isArray(d.E))throw 0;
+ const ids=new Set();for(const m of d.N){if(!m||typeof m.id!=="string"||!/^[A-Za-z0-9_-]+$/.test(m.id)||ids.has(m.id)||typeof m.n!=="string"||!m.n.trim())throw 0;ids.add(m.id);
+  if(m.t!==undefined&&typeof m.t!=="string")throw 0;if(m.d!==undefined&&typeof m.d!=="string")throw 0;
+  if(m.g!==undefined&&m.g!==null&&typeof m.g!=="string")throw 0;
+  if(m.no_expiry!==undefined&&typeof m.no_expiry!=="boolean")throw 0;
+  if(m.n.trim().length>60||(m.d||"").length>500)throw 0;
+  if(m.e){if(!/^\d{4}-\d{2}-\d{2}$/.test(m.e))throw 0;const[a,b,c]=m.e.split("-").map(Number),dt=new Date(a,b-1,c);
+   if(dt.getFullYear()!==a||dt.getMonth()!==b-1||dt.getDate()!==c)throw 0;m.no_expiry=false}
+  for(const k of["x","y","vx","vy"])if(m[k]!==undefined&&!Number.isFinite(m[k]))throw 0;
+  m.n=m.n.trim();m.t=cleanText(m.t)||"服务";m.d=m.d||"";if("g" in m)m.g=cleanGroup(m.g)||"其他"}
+ const pairs=new Set();for(const x of d.E){if(!Array.isArray(x)||x.length<2||x.length>3||!ids.has(x[0])||!ids.has(x[1])||x[0]===x[1])throw 0;
+  const rel=x.length===3?(x[2]==="托管"?"托管于":x[2]):"有关";
+  if(!RELS.includes(rel))throw new Error("文件里有不认识的关系「"+x[2]+"」，恢复已取消");
+  x[2]=rel;
+  const k=[x[0],x[1]].sort().join("|");if(pairs.has(k))throw 0;pairs.add(k)}
+ if(d.N.length>500||d.E.length>2000)throw new Error("文件太大（节点上限500、连线2000），恢复已取消");
+ if(!confirm("用这个文件全量覆盖现在的图？\n文件里 "+d.N.length+" 个节点 / "+d.E.length+" 条关系，现在 "+N.length+" 个节点 / "+E.length+" 条关系。\n覆盖后可以撤销上一步（刷新页面后撤销就没了）。"))return;
+ snapshot();N=d.N;E=normE(d.E);layout();positionsDirty=true;save();hidePanels();toast("已恢复")}catch(e){toast(e&&e.message?e.message:"这个文件不对，恢复不了",4000)}})};
+const settingsActions=()=>`<h3 class="sec">数据</h3><div class="row"><button class="primary" onclick="copyApi()">复制接口</button></div><div class="row"><button onclick="doExportAI()">导出给AI</button><button onclick="doBackup()">备份</button><button onclick="doExport()">导出</button></div><div class="row"><button onclick="document.getElementById('file').click()">从文件恢复</button><button onclick="if(guardLeave())undoLast()">撤销上一步</button></div><div class="row"><button onclick="relayout()">重排布局</button></div><h3 class="sec">最近变更</h3><div id="changelog" class="muted">加载中…</div>`;
+
+function doExportAI(){fetch("/api/export.txt").then(r=>r.text()).then(t=>{
+  if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));a.download="关系图与资源图.txt";a.click();toast("已导出，也复制好了")}).catch(()=>toast("没连上服务器"))}
+window.doExportAI=doExportAI;
+function copyApi(){const o=location.origin;
+ const t="这是我的关系图与资源图，请你帮我维护。\n地址："+o+"/\n先读接口说明："+o+"/api/help\n当前数据文本版："+o+"/api/export.txt\n规矩：先读 help 再动手；改前 GET /api/data 拿 ETag，保存 PUT 带 If-Match 和 X-Asset-Map: 1、Content-Type: application/json，遇到 409 先重新 GET 不要强写；到期必填（无期或具体日期），不知道别编造；节点 id 不要改名。";
+ const done=()=>toast("已复制，发给机器人就行");
+ if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t,done))}
+ else fallbackCopy(t,done)}
+function fallbackCopy(t,done){const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();
+ try{document.execCommand("copy");done()}catch(e){toast("复制不了，手动抄地址吧",3500)}ta.remove()}
+window.copyApi=copyApi;
+function loadChangelog(){const el=document.getElementById("changelog");if(!el)return;
+ fetch("/api/changelog").then(r=>r.json()).then(rows=>{
+  el.innerHTML=rows.length?rows.slice(0,15).map(r=>{const parts=[];
+    if(r.added&&r.added.length)parts.push("新增 "+r.added.map(esc).join("、"));
+    if(r.removed&&r.removed.length)parts.push("删除 "+r.removed.map(esc).join("、"));
+    if(r.changed&&r.changed.length)parts.push("改了 "+r.changed.map(esc).join("、"));
+    const dt=r.diff_total||(r.diff?r.diff.length:0);
+    if(dt>20)parts.push("字段改动共"+dt+"个（只记前20）");
+    if(r.edges_changed&&!parts.length)parts.push("关系变了");
+    if(!parts.length)parts.push("更新了内容");
+    return `<div class="logrow">${esc(r.time)}<span class="logsrc">${esc(r.source||"web")}</span> · ${parts.join("；")}（${r.nodes} 节点 / ${r.edges} 关系）</div>`}).join(""):"还没有变更记录";
+ }).catch(()=>{el.textContent="读不到变更记录"})}
+window.loadChangelog=loadChangelog;
+let _expSig="";
+function renderExpiry(){const strip=document.getElementById("expstrip");
+ const items=N.filter(n=>n.e&&daysUntil(n.e)<=90).sort((a,b)=>a.e.localeCompare(b.e)).slice(0,6);
+ const sig=items.map(n=>n.id+n.n+n.e).join("|")+new Date().toDateString();
+ if(sig===_expSig)return;_expSig=sig;
+ if(!items.length){strip.style.display="none";strip.innerHTML="";window._expHas=false;syncExp();return}
+ window._expHas=true;syncExp();strip.style.display="flex";
+ strip.innerHTML=items.map(n=>{const days=daysUntil(n.e);
+  return `<button class="${days<0?"over":days<=30?"soon":days>90?"far":""}" onclick="jumpCenter('${n.id}')">${esc(n.n)} · ${days<0?"已过期":days+"天"}</button>`}).join("")}
+window.jumpCenter=id=>{const n=byId(id);if(!n)return;showDetail(n)};
+setInterval(renderExpiry,800);renderExpiry();
+function showConfig(){panelOpenMark();const cp=document.getElementById("cfgp");hideAll();setNav("settings");cp.style.display="block";cp.innerHTML="<h3>设置</h3>"+settingsActions();loadChangelog()}
+window.showConfig=showConfig;
+
+// --- panel history (phone back button / browser back closes panel) + Esc ---
+let _histOpen=false,_histClosing=false;
+function panelOpenMark(){if(!_histOpen){_histOpen=true;try{history.pushState({panel:1},"")}catch(e){}}}
+addEventListener("popstate",()=>{if(!_histOpen)return;_histOpen=false;
+ if(dirtyCheck&&dirtyCheck()){if(!confirm("还没保存，离开就没了。确定离开？")){_histOpen=true;try{history.pushState({panel:1},"")}catch(e){}return}dirtyCheck=null}
+ _histClosing=true;hidePanels();_histClosing=false});
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;
+ if(searchOpen){closeSearch();return}
+ if(document.querySelector(".panel[style*='block']")){if(guardLeave())hidePanels()}});
+const _hidePanels0=hidePanels;
+hidePanels=function(){_hidePanels0();if(_histOpen&&!_histClosing){_histOpen=false;try{history.back()}catch(e){}}};
+window.hidePanels=hidePanels;
+// --- auto-refresh when a robot changed the data (poll ETag) ---
+let _pollBusy=false;
+setInterval(()=>{if(_pollBusy||document.hidden||!serverLoaded||saveTimer||saveInFlight||saveDirty||unsynced)return;
+ if(edit.style.display==="block")return; // never yank data under an open form
+ _pollBusy=true;
+ fetch("/api/data",{headers:serverEtag?{"If-None-Match":serverEtag}:{}}).then(r=>{if(r.status===304)return null;if(!r.ok)throw 0;const et=r.headers.get("ETag");
+  if(et&&serverEtag&&et!==serverEtag)return r.json().then(d=>({d,et}));return null})
+ .then(res=>{if(!res)return;const pos={};N.forEach(n=>pos[n.id]={x:n.x,y:n.y});
+  serverEtag=res.et;N=res.d.N;E=normE(res.d.E);
+  N.forEach(n=>{if(pos[n.id]&&n.x===undefined){n.x=pos[n.id].x;n.y=pos[n.id].y}});
+  layout();_expSig="";renderExpiry();
+  if(sel){const m=byId(sel.id);if(m)showDetail(m);else hidePanels()}
+  else if(document.getElementById("listp").style.display==="block")showList();
+  else if(document.getElementById("cfgp").style.display==="block")showConfig();
+  toast("数据已更新")})
+ .catch(()=>{}).finally(()=>_pollBusy=false)},15000);
+loadServerData().finally(()=>{const l=document.getElementById('loading');if(l){l.style.opacity='0';setTimeout(()=>l.remove(),320)}});
+</script></body></html>

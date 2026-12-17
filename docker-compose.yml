@@ -1,0 +1,21 @@
+services:
+  asset-map:
+    build: .
+    container_name: asset-map
+    restart: unless-stopped
+    environment:
+      # Add your LAN/tailnet hostnames or IPs, comma separated
+      ALLOWED_HOSTS: ""
+    ports:
+      - "127.0.0.1:8092:8092"
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64

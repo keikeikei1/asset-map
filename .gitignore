@@ -1,0 +1,9 @@
+data/
+*.bak*
+*.bak-*
+__pycache__/
+*.pyc
+.env
+data.json
+changelog.jsonl
+backups/

@@ -1,0 +1,48 @@
+{
+  "N": [
+    {
+      "id": "domain",
+      "n": "example.com",
+      "t": "域名",
+      "d": "示例域名",
+      "g": "云服务",
+      "no_expiry": true
+    },
+    {
+      "id": "cf",
+      "n": "Cloudflare",
+      "t": "平台",
+      "d": "DNS/Worker/Tunnel",
+      "g": "云服务",
+      "no_expiry": true
+    },
+    {
+      "id": "server",
+      "n": "家里服务器",
+      "t": "设备",
+      "d": "示例设备",
+      "g": "设备",
+      "no_expiry": true
+    },
+    {
+      "id": "vault",
+      "n": "Vaultwarden",
+      "t": "服务",
+      "d": "密码库",
+      "g": "自托管",
+      "no_expiry": true
+    }
+  ],
+  "E": [
+    [
+      "domain",
+      "cf",
+      "托管于"
+    ],
+    [
+      "vault",
+      "server",
+      "运行在"
+    ]
+  ]
+}
