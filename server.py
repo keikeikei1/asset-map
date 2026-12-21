@@ -2,21 +2,20 @@
 """Asset map server: static page + JSON data API. Stdlib only."""
 import hashlib, json, math, os, re, shutil, tempfile, threading, time
 from datetime import datetime, date, timezone, timedelta
-TZ = datetime.now().astimezone().tzinfo  # server local timezone
+TZ = timezone(timedelta(hours=8))  # Asia/Shanghai, container clock is UTC
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 DATA = os.environ.get("DATA_FILE", "/data/data.json")
-DATA_DIR = os.path.dirname(os.path.abspath(DATA))
-CHANGELOG = os.path.join(DATA_DIR, "changelog.jsonl")
+CHANGELOG = os.path.join(os.path.dirname(DATA), "changelog.jsonl")
 RELS = ("运行在", "依赖", "托管于", "备份到", "登录用", "有关")
 LEGACY_RELS = {"托管": "托管于"}  # old name read backwards; writes normalized
 MAX_NODES, MAX_EDGES, MAX_BODY = 500, 2000, 1_000_000
 # DNS-rebinding defence: only these Host values may talk to us. A rebound
 # evil domain arrives with its own name in Host and is rejected, even though
-# the browser thinks it is same-origin. Add the public domain here (or via
-# ALLOWED_HOSTS env, comma separated) BEFORE putting it behind a tunnel.
-ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# the browser thinks it is same-origin. Intranet/tailnet only: never expose
+# this service to the public internet or put it behind a tunnel.
+ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}  # add LAN/tailnet IPs via ALLOWED_HOSTS env
 ALLOWED_HOSTS |= {h.strip().lower() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()}
 PARSE_SEM = threading.BoundedSemaphore(4)  # cap concurrent body parse (memory)
 CHANGELOG_LOCK = threading.Lock()  # append/rotate vs read: same lock, no half lines
@@ -25,6 +24,13 @@ GROUP_ORDER = ["云服务", "设备", "自托管", "网络", "凭证", "代理"]
 # Renamed 2026-12-17; old group names in restored/imported data and robot
 # writes are canonicalized on read/write so exports never split a group.
 GROUP_ALIASES = {"网上": "云服务", "家里": "设备", "服务": "自托管", "账号凭证": "凭证"}
+# Old seed nodes have no g field; keep their original groups until edited.
+# Once g exists, an empty value explicitly means 其他. Any other short text is a free-form group.
+LEGACY_GROUPS = {**{i: "云服务" for i in ["domain","cf","home","api","backup","mail"]},
+                 **{i: "凭证" for i in ["token","gh"]},
+                 **{i: "设备" for i in ["router","server","laptop","phone"]},
+                 **{i: "自托管" for i in ["vault","news","rss","dns"]},
+                 **{i: "网络" for i in ["vps","proxy"]}}
 def normalize_edges(edges):
     out = []
     for e in edges:
@@ -50,7 +56,7 @@ def clean_group(value):
 def group_of(nid, node=None):
     if node is not None and "g" in node:
         return clean_group(node.get("g")) or "其他"
-    return "其他"
+    return LEGACY_GROUPS.get(nid, "其他")
 
 def ordered_group_names(nodes):
     seen = []
@@ -117,7 +123,7 @@ def has_secret(text):
 
 def cycle_warnings(d):
     """Detect dependency cycles among non-有关 edges (A —rel→ B means A needs
-    B). Real cycles can exist (server→router→DNS→server), so warn, never reject."""
+    B). Real cycles exist (server→router→dns→server), so warn, never reject."""
     names = {n["id"]: n["n"] for n in d["N"]}
     adj = {i: [] for i in names}
     for a, b, rel in normalize_edges(d["E"]):
@@ -162,7 +168,7 @@ def cycle_warnings(d):
             return None
         cyc = dfs(comp[0]) or comp + [comp[0]]
         chain = " → ".join(f"{names[i]}[{i}]" for i in cyc)
-        warnings.append(f"循环依赖：{chain}。现实成立可保留；检查是否该把某条改成「有关」（如路由—有关→DNS），否则「影响谁」会把整环都算进去")
+        warnings.append(f"循环依赖：{chain}。现实成立可保留；检查是否该把某条改成「有关」（如路由—有关→AdGuard），否则「影响谁」会把整环都算进去")
     return warnings
 
 def append_changelog(prev, new, source=""):
@@ -203,7 +209,7 @@ def append_changelog(prev, new, source=""):
              "source": source[:80]}
     try:
         with CHANGELOG_LOCK:
-            os.makedirs(DATA_DIR, exist_ok=True)
+            os.makedirs(os.path.dirname(CHANGELOG), exist_ok=True)
             with open(CHANGELOG, "a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n"); f.flush(); os.fsync(f.fileno())
             if os.path.getsize(CHANGELOG) > CHANGELOG_MAX_BYTES:
@@ -216,8 +222,8 @@ def append_changelog(prev, new, source=""):
                     keep.append(row); total += len(row)
                 with open(CHANGELOG, "wb") as f:
                     f.writelines(reversed(keep)); f.flush(); os.fsync(f.fileno())
-    except Exception:
-        pass
+    except Exception as ex:
+        print(f"changelog write failed: {ex!r}", flush=True)
 
 def read_changelog(limit=50):
     try:
@@ -242,11 +248,11 @@ def _fsync_dir(path):
     except Exception:
         pass
 
-def _atomic_json(path, obj, mode=None):
+def _atomic_json(path, obj, mode=None, keep_bak=True):
     """Write JSON via tmp file: flush+fsync file, rename, fsync dir. Keeps .bak."""
-    d = os.path.dirname(os.path.abspath(path))
+    d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)
-    if os.path.exists(path):
+    if keep_bak and os.path.exists(path):
         shutil.copyfile(path, path + ".bak")
         os.chmod(path + ".bak", 0o600)
         try:
@@ -354,12 +360,14 @@ GET  /health          健康检查 {"ok":true}（HEAD /health 和 HEAD / 也可�
   t         类型，自由文本（如 域名/服务/设备/账号），<=20 字
   d         一句话说明，<=500 字，可空
   g         分组，自由文本（如 云服务/设备/自托管/网络/凭证，也可自创），空=其他，<=20 字；
-            每个节点都应写明 g，不要省略。旧组名网上/家里/服务/账号凭证
+            每个节点都应写明 g，不要靠服务端旧映射猜分组。旧组名网上/家里/服务/账号凭证
             会被服务端自动改成云服务/设备/自托管/凭证，写入时请直接用新名
   e         到期日 "YYYY-MM-DD"，没有就 null
   no_expiry true=无期；与 e 二选一
   （x/y/vx/vy 是图上位置；普通内容 PUT 会忽略已有节点的这些字段并保留
-   服务端最新位置，新节点可带初始位置；只有 X-Position-Only: 1 才更新位置）
+   服务端最新位置，新节点可带初始位置；X-Position-Only: 1 是位置专用保存，
+   服务端只更新已有节点 x/y，名称/说明/到期/连线等语义内容一律以服务器为准，
+   请求里带的不同语义内容会被忽略，不会覆盖机器人改动）
 连线 E[]：[起点id, 终点id, 关系]
   关系只能是：运行在 / 依赖 / 托管于 / 备份到 / 登录用 / 有关（旧名「托管」会被自动改成「托管于」；
   非法关系写入时 400 拒绝；数据文件里若已有非法关系，读取直接 500 报错并指出是哪条，
@@ -368,6 +376,13 @@ GET  /health          健康检查 {"ok":true}（HEAD /health 和 HEAD / 也可�
   读法：「A —关系→ B」，如 [vault, server, 运行在] = Vaultwarden 运行在服务器上；
   [domain, cf, 托管于] = 域名托管于 Cloudflare（被托管的一方在前）
   同一对节点只能有一条连线；不能连自己；两端 id 必须存在
+
+系统边界（必须遵守）
+--------------------
+1. 本系统只允许在内网使用，不得部署到公网，不得开放公网访问。
+2. 用户拥有最终编辑权。用户手动编辑的数据必须保留，机器人不得擅自覆盖。
+3. 不得自动拉取外部数据、同步第三方服务或擅自导入信息。只有用户明确要求时，才可按指令处理。
+4. Asset Map 不内置 AI，不增加 AI 聊天、自动化管理或其他 AI 功能。机器人仅通过现有接口维护资产地图。
 
 维护规则（必须遵守）
 --------------------
@@ -392,7 +407,8 @@ GET  /health          健康检查 {"ok":true}（HEAD /health 和 HEAD / 也可�
 状态码：400 数据不对 / 403 缺 X-Asset-Map、跨站或 Host 不在白名单 / 409 版本冲突 /
 412 If-Match 是 * / 413 请求体>1MB / 415 Content-Type 不对 / 428 缺 If-Match / 503 服务器忙。
 Host 白名单（防 DNS 重绑定）：只接受 localhost、127.0.0.1
-（及部署时 ALLOWED_HOSTS 环境变量里加的域名）；用别的域名/IP 访问会被 403，上公网前先把域名加进白名单。
+（及部署时 ALLOWED_HOSTS 环境变量里加的域名）；用别的域名/IP 访问会被 403。
+本系统仅供内网使用，不支持公网部署或公网访问。Host 白名单仅用于限制允许访问的内网地址，不代表允许开放公网访问。
 400 情形：节点>500、连线>2000、重复 id、连线指向不存在节点、自环、重复连线对、非法关系、
 到期日格式错、名称为空/过长（>60）、说明>500、类型/分组/说明非文字、位置非数字、
 名称/说明疑似含密钥。
@@ -420,10 +436,48 @@ def load():
         if (isinstance(d.get("N"), list) and isinstance(d.get("E"), list)
                 and all(isinstance(n, dict) and isinstance(n.get("id"), str)
                         and isinstance(n.get("n"), str) for n in d["N"])):
+            if len(d["N"]) > MAX_NODES or len(d["E"]) > MAX_EDGES:
+                raise DataCorrupt("数据文件节点/连线超上限，先修文件或恢复备份再改")
             ids = {n["id"] for n in d["N"]}
             if len(ids) != len(d["N"]):
                 raise DataCorrupt("数据文件里有重复节点 id，先修文件或恢复备份再改")
+            for n in d["N"]:
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", n["id"]):
+                    raise DataCorrupt(f"数据文件里节点 id 格式不对 {n['id']!r}，先修文件或恢复备份再改")
+                for f in ("t", "d", "g"):
+                    if f in n and not isinstance(n[f], str):
+                        raise DataCorrupt(f"数据文件里节点 {n['id']} 的 {f} 不是文字，先修文件或恢复备份再改")
+                if not n["n"].strip():
+                    raise DataCorrupt(f"数据文件里节点 {n['id']} 名称为空，先修文件或恢复备份再改")
+                if has_secret(n["n"]) or has_secret(n.get("d") if isinstance(n.get("d"), str) else ""):
+                    raise DataCorrupt(f"数据文件里节点 {n['id']} 名称/说明疑似含密钥，先修文件或恢复备份再改")
+                if n.get("e") is not None and n.get("no_expiry"):
+                    raise DataCorrupt(f"数据文件里节点 {n['id']} 到期日与无期标记并存，先修文件或恢复备份再改")
+                if len(n["n"]) > 60 or len(n.get("t", "")) > 20 or len(n.get("d", "")) > 500 or len(n.get("g", "")) > 20:
+                    raise DataCorrupt(f"数据文件里节点 {n['id']} 字段超长，先修文件或恢复备份再改")
+                for f in ("x", "y", "vx", "vy"):
+                    if f in n and not (isinstance(n[f], (int, float)) and not isinstance(n[f], bool) and math.isfinite(n[f])):
+                        raise DataCorrupt(f"数据文件里节点 {n['id']} 位置字段 {f} 不是数字，先修文件或恢复备份再改")
+                if n.get("e") is not None:
+                    ok = isinstance(n["e"], str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", n["e"])
+                    if ok:
+                        try:
+                            date.fromisoformat(n["e"])
+                        except ValueError:
+                            ok = False
+                    if not ok:
+                        raise DataCorrupt(f"数据文件里节点 {n['id']} 到期日期不对 {n['e']!r}，先修文件或恢复备份再改")
+                if "no_expiry" in n and not isinstance(n["no_expiry"], bool):
+                    raise DataCorrupt(f"数据文件里节点 {n['id']} 无期标记不对，先修文件或恢复备份再改")
+            seen_pairs = set()
             for e in d["E"]:
+                if isinstance(e, list) and len(e) in (2, 3) and e[0] == e[1]:
+                    raise DataCorrupt(f"数据文件里有自环连线 {e!r}，先修文件或恢复备份再改")
+                if isinstance(e, list) and len(e) in (2, 3):
+                    pair = frozenset((e[0], e[1]))
+                    if pair in seen_pairs:
+                        raise DataCorrupt(f"数据文件里有重复连线 {e!r}，先修文件或恢复备份再改")
+                    seen_pairs.add(pair)
                 if not (isinstance(e, list) and len(e) in (2, 3)
                         and e[0] in ids and e[1] in ids):
                     raise DataCorrupt(f"数据文件里有坏连线 {e!r}，先修文件或恢复备份再改")
@@ -440,8 +494,8 @@ def load():
         pass
     raise DataCorrupt("服务器数据文件坏了，先恢复备份再改")
 
-def store(d):
-    _atomic_json(DATA, d)
+def store(d, keep_bak=True):
+    _atomic_json(DATA, d, keep_bak=keep_bak)
 
 class H(BaseHTTPRequestHandler):
     server_version = "asset-map"
@@ -607,7 +661,7 @@ class H(BaseHTTPRequestHandler):
             check(len(pairs) == len(set(pairs)), "连线重复")
             for x in d["N"]:
                 check(len(x["n"].strip()) <= 60, "名称太长")
-                check(not has_secret(x["n"]) and not has_secret(x.get("d") if isinstance(x.get("d"), str) else ""),
+                check(not has_secret(x["n"]) and not has_secret(x.get("d") if isinstance(x.get("d"), str) else "") and not has_secret(x.get("t") if isinstance(x.get("t"), str) else "") and not has_secret(x.get("g") if isinstance(x.get("g"), str) else ""),
                       "说明疑似含密钥：名称/说明里别放密码、令牌原文（导出会被所有 AI 读），只写用途")
                 x["n"] = fold(x["n"])
                 if "t" in x and x["t"] is not None:
@@ -656,7 +710,19 @@ class H(BaseHTTPRequestHandler):
                 return self._send(409, json.dumps(
                     {"error": "服务器数据已更新，刷新后再改"}, ensure_ascii=False),
                     "application/json; charset=utf-8", headers={"ETag": cur})
-            if (self.headers.get("X-Position-Only") or "").strip() != "1":
+            position_only = (self.headers.get("X-Position-Only") or "").strip() == "1"
+            if position_only:
+                # Position-only save: semantic content always stays as on
+                # the server; only x/y of existing nodes update. A stale
+                # page dragging a node can never undo a robot's rename.
+                pos = {x["id"]: x for x in new["N"]}
+                for x in prev["N"]:
+                    src = pos.get(x["id"])
+                    if src and isinstance(src.get("x"), (int, float)) and isinstance(src.get("y"), (int, float)):
+                        x["x"], x["y"] = src["x"], src["y"]
+                        x.pop("vx", None); x.pop("vy", None)
+                new = prev
+            if not position_only:
                 # Semantic ETag intentionally excludes positions. To stop a
                 # robot's stale whole-package PUT from undoing a UI drag,
                 # ordinary content writes never move existing nodes: keep
@@ -673,12 +739,12 @@ class H(BaseHTTPRequestHandler):
                             x[k] = old[k]
                         else:
                             x.pop(k, None)
-            store(new)
+            store(new, keep_bak=not position_only)
             actor = (self.headers.get("X-Actor") or "").strip()
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", actor):
                 actor = "unknown"
             append_changelog(prev, new, actor)
-            warnings = [] if (self.headers.get("X-Position-Only") or "").strip() == "1" else cycle_warnings(new)
+            warnings = [] if position_only else cycle_warnings(new)
         self._send(200, json.dumps({"ok": True, "warnings": warnings}, ensure_ascii=False),
                    "application/json; charset=utf-8", headers={"ETag": data_etag(new)})
     def do_POST(self):

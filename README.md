@@ -12,11 +12,11 @@ docker compose up -d
 ```
 
 默认只绑定本机 127.0.0.1。从局域网/尾网访问时，把 compose 的端口绑定改成
-`8092:8092`，并在 `ALLOWED_HOSTS` 里加上你的主机名或 IP（逗号分隔），
-否则 Host 白名单会返回 403（防 DNS 重绑定）。
+你的局域网/尾网 IP（如 `192.168.1.10:8092:8092`，换成你自己的），并在
+`ALLOWED_HOSTS` 里加上同样的 IP（逗号分隔），否则 Host 白名单会返回
+403（防 DNS 重绑定）。
 
-无鉴权设计：只在局域网/尾网使用，不要直接暴露公网；要上公网请套
-Cloudflare Tunnel + Access，并把域名加进 `ALLOWED_HOSTS`。
+无鉴权设计：只在内网/尾网使用，不要部署到公网，不要套隧道开放公网访问。
 
 ## 接口（机器人维护）
 
@@ -28,7 +28,10 @@ Cloudflare Tunnel + Access，并把域名加进 `ALLOWED_HOSTS`。
 - `GET /api/changelog` — 变更记录
 - `GET /health` — 健康检查
 
-数据文件在 `./data/data.json`，备份就是复制这个文件。
+数据文件在 `./data/data.json`，备份就是复制这个文件（连同 `changelog.jsonl`）。
+
+写入带乐观锁（ETag/If-Match）：机器人改数据不会覆盖你拖动的位置，
+离线编辑重连时不会被服务端数据静默覆盖，恢复/导入的数据会做完整校验。
 `seed.example.json` 是示例数据格式。
 
 ## 许可

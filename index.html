@@ -147,7 +147,7 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body class="cur-graph"><div id="loading">加载中…</div>
 <input type="file" id="file" accept=".json" style="display:none">
-<div id="searchbar"><input id="q" placeholder="搜名称/拼音首字母" autocomplete="off" enterkeyhint="search"><button id="qclear" style="flex:none;min-width:48px;display:none" aria-label="清空">✕</button><div id="qhint"></div></div>
+<div id="searchbar"><input id="q" placeholder="搜名称/拼音首字母，如 wyy、cf" autocomplete="off" enterkeyhint="search"><button id="qclear" style="flex:none;min-width:48px;display:none" aria-label="清空">✕</button><div id="qhint"></div></div>
 <div id="expstrip"></div>
 <button id="retry" class="floatbtn">没连上服务器，点这里重新连接</button>
 <button id="saveretry" class="floatbtn" style="top:calc(64px + env(safe-area-inset-top));border-color:var(--amber);color:var(--amber);background:rgba(36,26,13,.95)">保存没成功，点这里重试</button>
@@ -156,25 +156,32 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
 <div class="panel" id="detail"></div>
 <div class="panel" id="edit"></div><div class="panel" id="listp"></div><div class="panel" id="cfgp"></div><div id="toast"></div>
 <script>
-const DEF_N=[
-{id:"domain",n:"example.com",t:"域名",d:"示例域名",g:"云服务",no_expiry:true},{id:"cf",n:"Cloudflare",t:"平台",d:"DNS/Worker/Tunnel",g:"云服务",no_expiry:true},
-{id:"server",n:"家里服务器",t:"设备",d:"示例设备",g:"设备",no_expiry:true},{id:"vault",n:"Vaultwarden",t:"服务",d:"密码库",g:"自托管",no_expiry:true},
-{id:"vps",n:"VPS",t:"服务器",d:"示例 VPS",g:"网络",no_expiry:true},{id:"laptop",n:"笔记本",t:"设备",d:"示例笔记本",g:"设备",no_expiry:true}];
+const DEF_N=[];
 const RELS=["运行在","依赖","托管于","备份到","登录用","有关"];
-const DEF_E=[["domain","cf","托管于"],["vault","server","运行在"],["server","vps","有关"],["laptop","server","有关"]];
+const DEF_E=[];
 let N=DEF_N,E=DEF_E;
 const normE=es=>es.map(e=>{const r=e[2]==="托管"?"托管于":e[2];return[e[0],e[1],RELS.includes(r)?r:"有关"]});
 let serverEtag=null,serverLoaded=false;
 function showRetry(on){document.getElementById("retry").style.display=on?"block":"none";}
-function loadServerData(){
+function loadServerData(keepLocal){
  return fetch("/api/data").then(r=>{if(!r.ok)throw 0;serverEtag=r.headers.get("ETag");return r.json()})
- .then(d=>{if(d&&Array.isArray(d.N)&&Array.isArray(d.E)){const first=!serverLoaded;N=d.N;E=normE(d.E);serverLoaded=true;showRetry(false);layout();if(first&&window.fit)fit();return true}
+ .then(d=>{if(d&&Array.isArray(d.N)&&Array.isArray(d.E)){
+   // Never silently overwrite unsynced local edits on reconnect.
+   let local=null;try{local=JSON.parse(localStorage.getItem("assetmap"))}catch(e){}
+   const hasUnsynced=keepLocal||unsynced||(local&&local.unsynced);
+   if(hasUnsynced&&local&&Array.isArray(local.N)&&Array.isArray(local.E)){
+     if(keepLocal||confirm("这台设备上有还没保存到服务器的改动。\n点「确定」保留本地改动（稍后点上方按钮保存），点「取消」丢弃本地改动、加载服务器数据。")){
+       N=local.N;E=normE(local.E);serverLoaded=true;showRetry(false);layout();seedSlotOverrides();contentSeq++;markUnsynced(true);return true}}
+   const first=!serverLoaded;N=d.N;E=normE(d.E);serverLoaded=true;showRetry(false);layout();seedSlotOverrides();savedContentSeq=contentSeq;markUnsynced(false);_expSig="";renderExpiry();if(first&&window.fit)fit();return true}
   throw 0})
  .catch(()=>{serverLoaded=false;serverEtag=null;
-  try{const l=JSON.parse(localStorage.getItem("assetmap"));if(l&&Array.isArray(l.N)&&Array.isArray(l.E)){N=l.N;E=normE(l.E);layout()}}catch(e){}
+  try{const l=JSON.parse(localStorage.getItem("assetmap"));if(l&&Array.isArray(l.N)&&Array.isArray(l.E)){N=l.N;E=normE(l.E);layout();seedSlotOverrides();if(l.unsynced){contentSeq++;markUnsynced(true)}}}catch(e){}
   showRetry(true);return false})}
 document.getElementById("retry").onclick=()=>loadServerData().then(ok=>toast(ok?"连上了":"还是连不上服务器",3000));
 let undoStack=[];
+// content edits not yet accepted by the server; a position save never clears them
+let contentSeq=0,savedContentSeq=0;const hasContent=()=>contentSeq>savedContentSeq;
+const autoPlaced=new WeakSet(); // nodes with no stored position: not pinned, not saved
 let saveTimer=null,saveInFlight=false,saveQueued=false,unsynced=false;
 let saveSeq=0,saveDirty=false,pendingPositionOnly=true,queuedPositionOnly=true,queuedSilent=true,saveToken=null,positionsDirty=false;
 // unsynced = a save really FAILED (banner). A merely pending/debounced save
@@ -183,42 +190,47 @@ let saveSeq=0,saveDirty=false,pendingPositionOnly=true,queuedPositionOnly=true,q
 // sent body never matched and the banner never cleared after success.
 function markUnsynced(on){unsynced=on;document.getElementById("saveretry").style.display=on?"block":"none";
  try{localStorage.setItem("assetmap",JSON.stringify({N,E,unsynced:on,ts:Date.now()}))}catch(e){}}
-function payload(){return JSON.stringify({N:N.map(n=>{const o={...n};delete o.vx;delete o.vy;return o}),E})}
+function payload(){return JSON.stringify({N:N.map(n=>{const o={...n};delete o.vx;delete o.vy;if(autoPlaced.has(n)){delete o.x;delete o.y}return o}),E})}
 function save(silent,positionOnly){
  if(positionOnly)positionsDirty=true;
+ wake();
+ if(!positionOnly)contentSeq++;
+ else if(unsynced&&hasContent()){markUnsynced(true);return} // keep the drag local
  if(!serverLoaded){saveDirty=true;markUnsynced(true);showRetry(true);if(!silent)toast("还没连上服务器，改动先留在这台设备上",3500);return}
  saveSeq++;saveDirty=true;
  pendingPositionOnly=saveTimer?pendingPositionOnly&&!!positionOnly:!!positionOnly;
  clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;doSave(silent,pendingPositionOnly,saveSeq,0)},400)}
 async function doSave(silent,positionOnly,seq,attempt){
  if(saveInFlight){saveQueued=true;queuedPositionOnly=queuedPositionOnly&&positionOnly;queuedSilent=queuedSilent&&silent;return}
+ if(positionOnly&&unsynced&&hasContent())return;
+ const sentContent=contentSeq;
  saveInFlight=true;const token={};saveToken=token;
  const headers={"Content-Type":"application/json","X-Asset-Map":"1","X-Actor":"web"};if(serverEtag)headers["If-Match"]=serverEtag;if(positionOnly)headers["X-Position-Only"]="1";
  try{
   const r=await fetch("/api/data",{method:"PUT",headers,body:payload()});
   if(r.ok){serverEtag=r.headers.get("ETag")||serverEtag;
    let warns=[];try{warns=(await r.json()).warnings||[]}catch(e){}
-   if(seq===saveSeq){saveDirty=false;markUnsynced(false);
+   if(!positionOnly)savedContentSeq=sentContent;
+   if(seq===saveSeq&&!hasContent()){saveDirty=false;markUnsynced(false);_expSig="";renderExpiry();
     if(positionOnly)positionsDirty=false;
     else if(positionsDirty)save(true,true)}
    const wkey=warns.join("|");
    if(warns.length&&!positionOnly&&wkey!==window._lastWarn){window._lastWarn=wkey;toast("已保存。提醒："+warns[0],6000)}
    else if(!silent)toast("已保存");return}
-  if((r.status===409||r.status===412||r.status===428)&&positionOnly&&attempt<2){
+  if((r.status===409||r.status===412||r.status===428)&&positionOnly&&!hasContent()&&attempt<2){
    // Position-only conflict: server (robot) data is truth; merge only
    // our node positions into it and retry with the fresh ETag. No banner.
    const pos={};N.forEach(n=>{if(Number.isFinite(n.x)&&Number.isFinite(n.y))pos[n.id]={x:n.x,y:n.y}});
    const g=await fetch("/api/data");if(!g.ok)throw new Error("get");
    const d=await g.json();serverEtag=g.headers.get("ETag");
    const selId=sel?sel.id:null;
-   N=d.N;E=normE(d.E);
-   N.forEach(n=>{if(pos[n.id]){n.x=pos[n.id].x;n.y=pos[n.id].y}});
+   N=d.N;E=normE(d.E);undoStack=[];
+   N.forEach(n=>{if(pos[n.id]){n.x=pos[n.id].x;n.y=pos[n.id].y}});seedSlotOverrides();
    layout();if(selId)sel=byId(selId)||null;
    saveInFlight=false;await doSave(silent,true,seq,attempt+1);return}
   if(r.status===409||r.status===412||r.status===428){
    markUnsynced(true);
    toast("服务器数据被别人改了，你的改动还留着。点上方按钮确认覆盖",5000);
-   try{const g=await fetch("/api/data");if(g.ok)serverEtag=g.headers.get("ETag")}catch(e){}
    return}
   throw new Error("http "+r.status);
  }catch(e){
@@ -232,12 +244,12 @@ async function doSave(silent,positionOnly,seq,attempt){
     queuedPositionOnly=true;queuedSilent=true;doSave(si,po,saveSeq,0)}}}}
 document.getElementById("saveretry").onclick=()=>{
  if(confirm("把这台设备上的版本保存到服务器？如果服务器刚被机器人改过，会覆盖它的改动。")){
-  markUnsynced(false);saveSeq++;saveDirty=true;
-  if(!serverLoaded){loadServerData().then(ok=>{if(ok)doSave(false,false,saveSeq,0);else markUnsynced(true)});return}
-  doSave(false,false,saveSeq,0)}};
+  saveSeq++;saveDirty=true;
+  if(!serverLoaded){loadServerData(true).then(ok=>{if(ok){markUnsynced(false);doSave(false,false,saveSeq,0)}else markUnsynced(true)});return}
+  fetch("/api/data").then(g=>{if(!g.ok)throw 0;serverEtag=g.headers.get("ETag");markUnsynced(false);doSave(false,false,saveSeq,0)}).catch(()=>toast("没连上服务器，改动还留着",3500))}};
 addEventListener("beforeunload",e=>{
  if(unsynced||(saveDirty&&!pendingPositionOnly)||(dirtyCheck&&dirtyCheck())){e.preventDefault();e.returnValue=""}});
-function snapshot(){undoStack.push(JSON.stringify({N,E}));if(undoStack.length>30)undoStack.shift()}
+function snapshot(){undoStack.push(payload());if(undoStack.length>30)undoStack.shift()}
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||1600)}
 const daysUntil=e=>{const[a,b,c]=String(e).split("-").map(Number);const t=new Date();return Math.round((new Date(a,b-1,c)-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -250,7 +262,7 @@ const VK=()=>innerWidth>=900?{x:1.3,y:.88}:{x:1,y:1}; // stored anchors are alre
 const px=n=>n.x*VK().x,py=n=>n.y*VK().y;
 function rs(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;if(!ox){ox=W/2;oy=H/2}}
 addEventListener("resize",()=>{rs();clearTimeout(_rsT);_rsT=setTimeout(()=>{if(window.fit&&curView==="graph"){fit();setTimeout(()=>{if(!_userCam&&curView==="graph")fit()},1200)}},150)});rs();
-function layout(){N.forEach((n,i)=>{if(n.x===undefined){const a=i/N.length*6.28;n.x=Math.cos(a)*260;n.y=Math.sin(a)*260}n.vx=n.vx||0;n.vy=n.vy||0})}
+function layout(){N.forEach((n,i)=>{if(n.x===undefined){autoPlaced.add(n);const a=i/N.length*6.28;n.x=Math.cos(a)*260;n.y=Math.sin(a)*260}n.vx=n.vx||0;n.vy=n.vy||0})}
 layout();
 let _deg=null;const deg=()=>{if(_deg)return _deg;const m={};E.forEach(([a,b])=>{m[a]=(m[a]||0)+1;m[b]=(m[b]||0)+1});return _deg=m};const degDirty=()=>{_deg=null};
 const radius=n=>11+Math.sqrt(deg()[n.id]||0)*6;
@@ -259,7 +271,7 @@ const byId=id=>N.find(n=>n.id===id);
 const normQ=v=>String(v||"").toLowerCase().replace(/[\s\-_.\/+]+/g,"");
 const PYI={"主":"z","页":"y","域":"y","名":"m","邮":"y","箱":"x","笔":"b","记":"j","本":"b","一":"y","加":"j","荣":"r","耀":"y","路":"l","由":"y","新":"x","闻":"w","网":"w","易":"y","云":"y","资":"z","产":"c","地":"d","图":"t","本":"b","模":"m","型":"x","令":"l","牌":"p","服":"f","务":"w","器":"q","账":"z","号":"h","存":"c","储":"c","游":"y","戏":"x","平":"p","台":"t","设":"s","备":"b","代":"d","理":"l","邮":"y","件":"j","密":"m","码":"m","库":"k","备":"b","份":"f","家":"j","里":"l","上":"s","其":"q","他":"t","尾":"w","专":"z","线":"x","机":"j","器":"q","人":"r","助":"z","手":"s","会":"h","员":"y","音":"y","乐":"y","手":"s","电":"d","脑":"n","屏":"p","幕":"m","摄":"s","像":"x","头":"t","打":"d","印":"y","扫":"s","描":"m","硬":"y","盘":"p","内":"n","存":"c","显":"x","卡":"k","显":"x","示":"s","键":"j","盘":"p","鼠":"s","标":"b","耳":"e","麦":"m","音":"y","箱":"x","充":"c","电":"d","宝":"b","手":"s","表":"b","平":"p","板":"b","电":"d","视":"s","盒":"h","子":"z","光":"g","猫":"m","交":"j","换":"h","无":"w","线":"x","中":"z","继":"j","桥":"q","接":"j","口":"k","协":"x","议":"y","证":"z","书":"s","密":"m","钥":"y","订":"d","阅":"y","会":"h","员":"y","视":"s","频":"p","直":"z","播":"b","下":"x","载":"z","上":"s","传":"c","同":"t","步":"b","监":"j","控":"k","日":"r","志":"z","数":"s","据":"j","库":"k","缓":"h","存":"c","队":"d","列":"l","任":"r","务":"w","定":"d","时":"s","提":"t","醒":"x","到":"d","期":"q"};
 const initials=v=>[...String(v||"")].map(c=>PYI[c]||(/[a-z0-9]/i.test(c)?c.toLowerCase():"")).join("");
-const ALIASES={cf:"cloudflare",vault:"vaultwarden 密码库",vps:"vps 服务器",domain:"域名",laptop:"笔记本",server:"服务器"};
+const ALIASES={cf:"cloudflare",token:"token 令牌",server:"服务器",gh:"github 代码",dns:"dns 去广告",rss:"rss 订阅",vault:"vaultwarden 密码库",vps:"vps 代理",proxy:"代理",llm:"本地模型 大模型",domain:"域名",mail:"域名邮箱 email",home:"主页 homepage",backup:"备份 backups",news:"新闻",laptop:"笔记本",phone:"手机",router:"路由器 router"};
 function fieldScore(text,q){const t=normQ(text);if(!t||!q)return 0;
  // Greedy in-order alignment: partial matches count too, so the more query
  // characters a node matches, the higher it ranks. Consecutive runs and
@@ -291,12 +303,15 @@ let _scoreQ=null,_scoreMap=null;
 function searchScores(q){if(_scoreQ===q&&_scoreMap)return _scoreMap;_scoreQ=q;_scoreMap=new Map(N.map(n=>[n.id,scoreNode(n,q)]));return _scoreMap}
 function bestMatch(q){let best=null,bs=0;for(const n of N){const s=scoreNode(n,q);if(s>bs||(s===bs&&s>0&&(deg()[n.id]||0)>(deg()[best?.id]||0))){best=n;bs=s}}return bs>0?best:null}
 // fuzzy-search:end
+// Old seed nodes have no g field; keep their original groups until edited.
+// Once g exists, an empty value explicitly means 其他. Any other text is a free-form group.
+const LEGACY_GROUPS={domain:"云服务",cf:"云服务",home:"云服务",api:"云服务",r2:"云服务",mail:"云服务",token:"凭证",gh:"凭证",router:"设备",server:"设备",laptop:"设备",phone:"设备",vault:"自托管",news:"自托管",rss:"自托管",dns:"自托管",vps:"网络",proxy:"网络"};
 const GROUP_ORDER=["云服务","设备","自托管","网络","凭证","代理"];
 const GROUP_ALIASES={"网上":"云服务","家里":"设备","服务":"自托管","账号凭证":"凭证"};
 const KNOWN_GROUP_STYLE={"云服务":{x:0,y:-277,c:"rgba(244,132,95,.06)"},"设备":{x:-521,y:277,c:"rgba(155,231,196,.055)"},"自托管":{x:277,y:277,c:"rgba(142,202,230,.055)"},"网络":{x:605,y:-277,c:"rgba(255,143,163,.06)"},"凭证":{x:-605,y:-277,c:"rgba(196,167,255,.06)"},"网上":{x:0,y:-277,c:"rgba(244,132,95,.06)"},"家里":{x:-521,y:277,c:"rgba(155,231,196,.055)"},"服务":{x:277,y:277,c:"rgba(142,202,230,.055)"},"账号凭证":{x:-605,y:-277,c:"rgba(196,167,255,.06)"},"代理":{x:605,y:-277,c:"rgba(255,143,163,.06)"},"其他":{c:"rgba(180,180,180,.05)"}};
 const cleanText=v=>String(v||"").trim().split(/\s+/).join(" ").slice(0,20);
 const cleanGroup=v=>GROUP_ALIASES[cleanText(v)]||cleanText(v);
-const groupOf=n=>typeof n.g==="string"?(cleanGroup(n.g)||"其他"):"其他";
+const groupOf=n=>typeof n.g==="string"?(cleanGroup(n.g)||"其他"):(LEGACY_GROUPS[n.id]||"其他");
 const hashHue=v=>[...v].reduce((a,c)=>a+c.charCodeAt(0)*37,0)%360;
 function groupNames(){const seen=[];for(const n of N){const g=groupOf(n);if(!seen.includes(g))seen.push(g)}
  return [...GROUP_ORDER.filter(g=>seen.includes(g)),...seen.filter(g=>!GROUP_ORDER.includes(g)&&g!=="其他"),...(seen.includes("其他")?["其他"]:[])]}
@@ -316,6 +331,7 @@ function groupLayout(){const names=groupNames(),custom=names.filter(g=>!GROUP_OR
 // each node to its slot, which keeps bubbles separated and labels spaced;
 // dragging a node re-seats its slot where it was dropped.
 let _slots=null,_slotSig="",_slotOverride={};
+function seedSlotOverrides(){_slotOverride={};N.forEach(n=>{if(!autoPlaced.has(n)&&Number.isFinite(n.x)&&Number.isFinite(n.y))_slotOverride[n.id]={x:n.x,y:n.y}});_slots=null;wake()}
 function groupSlots(){const sig=N.map(n=>n.id+":"+groupOf(n)+":"+(deg()[n.id]||0)).join("|");
  if(_slots&&sig===_slotSig)return _slots;_slotSig=sig;_slots={};
  const gl=groupLayout();
@@ -373,19 +389,22 @@ function drawIcon(n,r,cx,cy){
  ctx.restore();
 }
 const COLORS={"域名":"#ffd166","平台":"#f4845f","Worker":"#7bd3f7","游戏":"#b8f26d","存储":"#c39bd3","邮件":"#f7a8b8","设备":"#9be7c4","服务":"#8ecae6","服务器":"#ffb454","代理":"#ff8fa3","账号":"#e0e0e0","令牌":"#ffe08a"};
-function step(drag){
+function step(drag){let _maxV=0;
  for(const a of N)for(const b of N){if(a===b)continue;let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+500,f=3200/d2;a.vx+=dx*f/60;a.vy+=dy*f/60}
  for(const [i,j] of E){const a=byId(i),b=byId(j);if(!a||!b)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-201)*.0015; // weak springs: slots own the layout
   a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
  const slots=groupSlots();for(const n of N){const t=slots[n.id];if(t&&n!==drag){n.vx+=(t.x-n.x)*.035;n.vy+=(t.y-n.y)*.035}
-  if(n===drag)continue;n.vx*=.82;n.vy*=.82;if(Math.abs(n.vx)<.02)n.vx=0;if(Math.abs(n.vy)<.02)n.vy=0;n.x+=n.vx;n.y+=n.vy}
-}
+  if(n===drag)continue;n.vx*=.82;n.vy*=.82;if(Math.abs(n.vx)<.02)n.vx=0;if(Math.abs(n.vy)<.02)n.vy=0;n.x+=n.vx;n.y+=n.vy;_maxV=Math.max(_maxV,Math.abs(n.vx),Math.abs(n.vy))}
+ return _maxV}
 let drag=null,impact=null,camAnim=null,dragSnapped=false;
 function panToNode(n){cancelAnimationFrame(camAnim?.raf);requestAnimationFrame(()=>{const dpr=devicePixelRatio,panelTop=detail.getBoundingClientRect().top||innerHeight,ty=Math.max(48,Math.min(innerHeight/3,panelTop-64)),tx=innerWidth/2;const a={n,t0:performance.now(),fox:ox,foy:oy};camAnim=a;const tick=t=>{if(camAnim!==a)return;const k=Math.min(1,(t-a.t0)/380),e=1-Math.pow(1-k,3),tox=tx*dpr-px(n)*scale*dpr,toy=ty*dpr-py(n)*scale*dpr;ox=a.fox+(tox-a.fox)*e;oy=a.foy+(toy-a.foy)*e;if(k<1)a.raf=requestAnimationFrame(tick);else camAnim=null};a.raf=requestAnimationFrame(tick)})}
 function impactSet(){if(!impact)return null;const s=new Set([impact]);let changed=true;
  while(changed){changed=false;for(const [a,b,rel] of E)if(rel!=="有关"&&s.has(b)&&!s.has(a)){s.add(a);changed=true}}return s}
+let _idle=0,_drawing=false;
+function wake(){_idle=0;if(!_drawing){_drawing=true;requestAnimationFrame(draw)}}
+["pointerdown","pointermove","wheel","keydown","input","resize","touchstart"].forEach(ev=>addEventListener(ev,wake,{passive:true}));
 function draw(){
- degDirty();step(drag);ctx.clearRect(0,0,W,H);{const bg=ctx.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);bg.addColorStop(0,"#17181d");bg.addColorStop(1,"#0e0f12");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)}ctx.save();ctx.translate(ox,oy);ctx.scale(scale*devicePixelRatio,scale*devicePixelRatio);
+ degDirty();const _v=step(drag);ctx.clearRect(0,0,W,H);{const bg=ctx.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);bg.addColorStop(0,"#17181d");bg.addColorStop(1,"#0e0f12");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)}ctx.save();ctx.translate(ox,oy);ctx.scale(scale*devicePixelRatio,scale*devicePixelRatio);
  const gl=groupLayout(),_glabs=[];for(const gname of groupNames()){const g=gl[gname],ms=N.filter(n=>groupOf(n)===gname);if(!ms.length)continue;
   const xs=ms.map(px),ys=ms.map(py),pad=26,x0=Math.min(...xs)-pad,y0=Math.min(...ys)-pad-22,x1=Math.max(...xs)+pad,y1=Math.max(...ys)+pad;
   ctx.fillStyle=g.c;ctx.strokeStyle="rgba(255,255,255,.08)";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x0,y0,x1-x0,y1-y0,22);ctx.fill();ctx.stroke();
@@ -439,8 +458,8 @@ function draw(){
   ctx.fillStyle="rgba(16,17,20,.88)";ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=1;
   ctx.beginPath();ctx.roundRect(lx,ly,gw,gh,gh/2);ctx.fill();ctx.stroke();
   ctx.fillStyle="rgba(255,255,255,.97)";ctx.fillText(L.t,lx+gfs*.7,ly+gh*.72)}
- ctx.restore();requestAnimationFrame(draw)}
-draw();
+ ctx.restore();if(!drag&&!camAnim&&_v<.05&&++_idle>90){_drawing=false;return}if(_v>=.05||drag||camAnim)_idle=0;requestAnimationFrame(draw)}
+wake();
 // gestures: drag node / pan / pinch
 const ptrs=new Map();let pinch0=null,pan0=null,moved=false,dragOff=null;
 const toWorld=(x,y)=>({x:(x*devicePixelRatio-ox)/(scale*devicePixelRatio*VK().x),y:(y*devicePixelRatio-oy)/(scale*devicePixelRatio*VK().y)});
@@ -461,9 +480,9 @@ cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(
 cv.addEventListener("pointerup",e=>{ptrs.delete(e.pointerId);
  if(ptrs.size>0)return;
  if(!moved&&drag)showDetail(drag);else if(!moved&&!drag){if(edit.style.display==="block"&&!guardLeave())return;hidePanels()}
- if(moved&&drag){_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}
+ if(moved&&drag){autoPlaced.delete(drag);_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}
  drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
-cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);if(moved&&drag){_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
+cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);if(moved&&drag){autoPlaced.delete(drag);_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
 cv.addEventListener("wheel",e=>{_userCam=true;camAnim=null;e.preventDefault();const w=toWorld(e.clientX,e.clientY);scale=Math.min(3,Math.max(.15,scale*(e.deltaY<0?1.1:.9)));ox=e.clientX*devicePixelRatio-w.x*VK().x*scale*devicePixelRatio;oy=e.clientY*devicePixelRatio-w.y*VK().y*scale*devicePixelRatio},{passive:false});
 const detail=document.getElementById("detail"),edit=document.getElementById("edit");
 let detailRelOpenId=null; // relations start collapsed for each newly opened node
@@ -594,7 +613,7 @@ window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.di
   snapshot();dirtyCheck=null;
   n.n=document.getElementById("f_n").value.trim();n.t=cleanText(tInput.value)||"服务";
   n.d=document.getElementById("f_d").value;n.e=expChoice==="date"?document.getElementById("f_e").value:null;n.no_expiry=expChoice==="none";n.g=cleanGroup(gInput.value)||"其他";
-  if(!byId(n.id)){n.x=0;n.y=0;N.push(n);layout()}
+  if(!byId(n.id)){N.push(n);layout()}
   const old=E.filter(([a,b])=>a===n.id||b===n.id);
   E=E.filter(([a,b])=>a!==n.id&&b!==n.id);
   document.querySelectorAll(".f_link:checked").forEach(cb=>{const l=cb.value;
@@ -611,7 +630,7 @@ function showList(){panelOpenMark();const lp=document.getElementById("listp");hi
  lp.innerHTML="<h3>资产清单（按到期排）</h3>"+`<div class="listfilters">${filters.map(g=>`<button type="button" class="chip${g===listFilter?" on":""}" data-g="${esc(g)}">${esc(g)}${g==="全部"?"":" · "+N.filter(n=>groupOf(n)===g).length}</button>`).join("")}</div>`+(shown.length?"":"<div class=\"muted\">这一组还没有东西。</div>")+[...shown].sort((a,b)=>sortKey(a).localeCompare(sortKey(b))).map(n=>
  `<div class="listrow" onclick="jump('${n.id}')"><b>${esc(n.n)}</b> <span class="muted">${esc(n.t)} · 连线${deg()[n.id]||0}</span>${n.e?` <span class="exp">到期 ${n.e}（${daysUntil(n.e)<0?"已过期 "+(-daysUntil(n.e))+" 天":"还剩 "+daysUntil(n.e)+" 天"}）</span>`:n.no_expiry?` <span class="muted">无期</span>`:` <span class="exp">到期未填</span>`}<br><span class="muted">${esc(n.d||"")}</span></div>`).join("");
  lp.querySelectorAll(".listfilters .chip").forEach(c=>c.onclick=()=>{listFilter=c.dataset.g;showList()})};
-function fit(){if(!N.length)return;
+function fit(){if(!N.length)return;wake();
  // Bounds include node radius, group hull padding and label space below.
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
  for(const n of N){const r=radius(n);x0=Math.min(x0,px(n)-r-40);x1=Math.max(x1,px(n)+r+40);y0=Math.min(y0,py(n)-r-56);y1=Math.max(y1,py(n)+r+52)}
@@ -638,7 +657,7 @@ function relayout(){
  const slots=groupSlots();
  for(const n of N){const t=slots[n.id];if(t){n.x=t.x;n.y=t.y}n.vx=0;n.vy=0}
  for(let i=0;i<900;i++)step(null);
- N.forEach(n=>{n.vx=0;n.vy=0});
+ N.forEach(n=>{n.vx=0;n.vy=0;autoPlaced.delete(n)});seedSlotOverrides();
  sel=null;impact=null;hidePanels();fit();save(true,true);toast("已按分组重排")}
 window.relayout=relayout;
 const qEl=document.getElementById("q");
@@ -664,7 +683,7 @@ qEl.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=qEl.value.t
 function doBackup(){try{localStorage.setItem("assetmap-backup",JSON.stringify({N,E}))}catch(e){}
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({N,E},null,1)],{type:"application/json"}));
  a.download="asset-map-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("备份文件已下载")}
-function undoLast(){if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const last=undoStack.pop();if(!last){toast("没有可撤销的");return}const d=JSON.parse(last);N=d.N;E=normE(d.E);layout();positionsDirty=true;save(true);hidePanels();toast("已撤销")}window.undoLast=undoLast;
+function undoLast(){if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const last=undoStack.pop();if(!last){toast("没有可撤销的");return}const d=JSON.parse(last);N=d.N;E=normE(d.E);layout();seedSlotOverrides();positionsDirty=true;save(true);hidePanels();toast("已撤销")}window.undoLast=undoLast;
 function doExport(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({_说明:"资产地图数据。N=节点数组{id唯一标识勿改,n名称,t类型(自由文本),g分组(自由文本，空=其他),d说明,e到期日YYYY-MM-DD可空,x/y位置可忽略}；E=连线数组[起点id,终点id,关系]，关系∈运行在/依赖/托管于/备份到/登录用/有关，读法「A —关系→ B」。改完把整个文件发回，用户在设置里从文件恢复导入。不要编造到期日，不知道就留空。",N,E},null,1)],{type:"application/json"}));a.download="asset-map.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 document.getElementById("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}if(!guardLeave())return;f.text().then(t=>{try{const d=JSON.parse(t);
  if(!Array.isArray(d.N)||!Array.isArray(d.E))throw 0;
@@ -684,7 +703,7 @@ document.getElementById("file").onchange=e=>{const f=e.target.files[0];e.target.
   const k=[x[0],x[1]].sort().join("|");if(pairs.has(k))throw 0;pairs.add(k)}
  if(d.N.length>500||d.E.length>2000)throw new Error("文件太大（节点上限500、连线2000），恢复已取消");
  if(!confirm("用这个文件全量覆盖现在的图？\n文件里 "+d.N.length+" 个节点 / "+d.E.length+" 条关系，现在 "+N.length+" 个节点 / "+E.length+" 条关系。\n覆盖后可以撤销上一步（刷新页面后撤销就没了）。"))return;
- snapshot();N=d.N;E=normE(d.E);layout();positionsDirty=true;save();hidePanels();toast("已恢复")}catch(e){toast(e&&e.message?e.message:"这个文件不对，恢复不了",4000)}})};
+ snapshot();N=d.N;E=normE(d.E);layout();seedSlotOverrides();positionsDirty=true;save();hidePanels();toast("已恢复")}catch(e){toast(e&&e.message?e.message:"这个文件不对，恢复不了",4000)}})};
 const settingsActions=()=>`<h3 class="sec">数据</h3><div class="row"><button class="primary" onclick="copyApi()">复制接口</button></div><div class="row"><button onclick="doExportAI()">导出给AI</button><button onclick="doBackup()">备份</button><button onclick="doExport()">导出</button></div><div class="row"><button onclick="document.getElementById('file').click()">从文件恢复</button><button onclick="if(guardLeave())undoLast()">撤销上一步</button></div><div class="row"><button onclick="relayout()">重排布局</button></div><h3 class="sec">最近变更</h3><div id="changelog" class="muted">加载中…</div>`;
 
 function doExportAI(){fetch("/api/export.txt").then(r=>r.text()).then(t=>{
@@ -722,7 +741,7 @@ function renderExpiry(){const strip=document.getElementById("expstrip");
  strip.innerHTML=items.map(n=>{const days=daysUntil(n.e);
   return `<button class="${days<0?"over":days<=30?"soon":days>90?"far":""}" onclick="jumpCenter('${n.id}')">${esc(n.n)} · ${days<0?"已过期":days+"天"}</button>`}).join("")}
 window.jumpCenter=id=>{const n=byId(id);if(!n)return;showDetail(n)};
-setInterval(renderExpiry,800);renderExpiry();
+setInterval(renderExpiry,60000);renderExpiry();
 function showConfig(){panelOpenMark();const cp=document.getElementById("cfgp");hideAll();setNav("settings");cp.style.display="block";cp.innerHTML="<h3>设置</h3>"+settingsActions();loadChangelog()}
 window.showConfig=showConfig;
 
@@ -746,7 +765,7 @@ setInterval(()=>{if(_pollBusy||document.hidden||!serverLoaded||saveTimer||saveIn
  fetch("/api/data",{headers:serverEtag?{"If-None-Match":serverEtag}:{}}).then(r=>{if(r.status===304)return null;if(!r.ok)throw 0;const et=r.headers.get("ETag");
   if(et&&serverEtag&&et!==serverEtag)return r.json().then(d=>({d,et}));return null})
  .then(res=>{if(!res)return;const pos={};N.forEach(n=>pos[n.id]={x:n.x,y:n.y});
-  serverEtag=res.et;N=res.d.N;E=normE(res.d.E);
+  serverEtag=res.et;N=res.d.N;E=normE(res.d.E);undoStack=[];seedSlotOverrides();
   N.forEach(n=>{if(pos[n.id]&&n.x===undefined){n.x=pos[n.id].x;n.y=pos[n.id].y}});
   layout();_expSig="";renderExpiry();
   if(sel){const m=byId(sel.id);if(m)showDetail(m);else hidePanels()}
