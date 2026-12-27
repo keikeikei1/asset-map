@@ -36,4 +36,4 @@ docker compose up -d
 
 ## 许可
 
-MIT（见 LICENSE）。
+PolyForm Noncommercial 1.0.0（不允许商用，见 LICENSE）。
