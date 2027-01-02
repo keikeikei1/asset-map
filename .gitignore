@@ -1,9 +1,15 @@
-data/
-*.bak*
-*.bak-*
-__pycache__/
-*.pyc
-.env
+# data & backups: never commit (private node data)
 data.json
 changelog.jsonl
-backups/
+backup-pre-*/
+backups-src-*/
+proposals/
+__pycache__/
+*.bak
+*.bak-*
+data/
+docker-compose.override.yml
+.env
+seed.json
+PLAN.md
+RESTORE.md

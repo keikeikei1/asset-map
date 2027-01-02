@@ -7,7 +7,7 @@ services:
       # Add your LAN/tailnet hostnames or IPs, comma separated
       ALLOWED_HOSTS: ""
     ports:
-      - "127.0.0.1:8092:8092"  # LAN/tailnet: change to your own LAN/tailnet IP, e.g. "192.168.1.10:8092:8092"
+      - "127.0.0.1:8092:8092"  # LAN/tailnet: use docker-compose.override.yml with your own IP
     volumes:
       - ./data:/data
     read_only: true

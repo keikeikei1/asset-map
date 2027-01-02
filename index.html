@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
-<title>资产地图</title><style>
-:root{--bg:#101114;--surface:#1b1c20;--surface2:#23242a;--line:#33343c;--line2:#43444e;--text:#f2f2f4;--muted:#bcbdc7;--faint:#9d9ea9;--accent:#7bd3f7;--accent-bg:#12303d;--primary:#1d5c7a;--amber:#ffb454;--red:#ff8a80;--radius:12px}
+<title>记忆地图</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='38' fill='%237bd3f7'/></svg>"><style>
+:root{--bg:#101114;--surface:#1b1c20;--surface2:#23242a;--line:#33343c;--line2:#43444e;--text:#f2f2f4;--muted:#bcbdc7;--faint:#9d9ea9;--accent:#7bd3f7;--accent-bg:#12303d;--primary:#1d5c7a;--amber:#ffb454;--red:#ff8a80;--radius:12px;--vh:100vh;--vh:100dvh}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);overflow:hidden;font-size:15px;line-height:1.55}
 #searchbar{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom) + var(--kb,0px));padding:8px 12px;display:none;gap:8px;background:rgba(16,17,20,.92);backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.06);z-index:4}
@@ -18,7 +18,7 @@ input,select{min-height:44px}
 input::placeholder,textarea::placeholder{color:var(--faint)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(123,211,247,.22)}
 button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(123,211,247,.35)}
-canvas{display:block;width:100vw;height:100vh;touch-action:none}
+canvas{display:block;width:100vw;height:var(--vh);touch-action:none;-webkit-touch-callout:none;user-select:none}
 #expstrip{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:none;gap:8px;overflow-x:auto;padding:8px 12px;background:linear-gradient(transparent,rgba(16,17,20,.85) 30%);z-index:3;scrollbar-width:none}
 #expstrip::-webkit-scrollbar{display:none}
 body.search-open #expstrip{bottom:calc(112px + env(safe-area-inset-bottom))}
@@ -32,21 +32,26 @@ body:not(.cur-graph) #expstrip,body.search-open #expstrip{display:none!important
 .impactbox{margin-top:8px;border:1px solid #6b3a1f;background:rgba(46,28,16,.55);border-radius:12px;padding:10px 12px}
 .impactbox h4{margin:0 0 6px;font-size:14px;color:#ffb454}
 .impactlvl{font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 2px}
-.impactrow{display:block;width:100%;text-align:left;background:none;border:0;min-height:36px;padding:5px 6px;font-size:13px;line-height:1.5;color:var(--text);border-radius:8px}
+.impactrow{display:block;width:100%;text-align:left;background:none;border:0;min-height:44px;padding:5px 6px;font-size:13px;line-height:1.5;color:var(--text);border-radius:8px}
 .impactrow .muted{font-size:12px}
 .logsrc{display:inline-block;margin-left:6px;padding:1px 8px;border:1px solid var(--line2);border-radius:999px;font-size:12px;color:var(--accent);background:var(--accent-bg);vertical-align:1px}
 .listfilters{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
-.listfilters .chip{min-height:40px;padding:6px 13px;font-size:13px}
+.listfilters .chip{min-height:44px;padding:6px 13px;font-size:13px}
 .linkgroup{font-size:12px;font-weight:700;color:var(--muted);padding:8px 8px 2px;letter-spacing:.02em}
+.hintbar{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));text-align:center;font-size:12px;color:var(--faint);pointer-events:none;z-index:2;padding:4px 12px}
+body.has-exp .hintbar{bottom:calc(120px + env(safe-area-inset-bottom))}
+body.search-open .hintbar{display:none}
+body:not(.cur-graph) .hintbar{display:none}
+body.panel-open .hintbar{display:none}
 #expstrip button{flex:none;border-radius:999px;min-height:44px;padding:8px 16px;font-size:14px;white-space:nowrap;color:var(--amber);border-color:#6b4d1f;background:rgba(36,26,13,.92)}
 #expstrip button.soon{color:#ffc98a;border-color:#8a5f22;background:rgba(46,32,12,.95);font-weight:700}
 #expstrip button.far{color:var(--muted);border-color:var(--line2);background:rgba(35,36,42,.92)}
 #expstrip button.over{color:var(--red);border-color:#7a2a2a;background:rgba(42,16,16,.95);font-weight:700}
 @keyframes panelIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.panel{animation:panelIn .22s ease-out;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));max-height:calc(100vh - 92px - env(safe-area-inset-top) - var(--kb,0px));overflow:auto;background:rgba(27,28,32,.97);border:1px solid var(--line);border-radius:18px;padding:18px;z-index:4;display:none;box-shadow:0 16px 44px rgba(0,0,0,.55)}
-body.has-exp .panel{bottom:calc(128px + env(safe-area-inset-bottom));max-height:calc(100vh - 144px - env(safe-area-inset-top))}
-body.search-open .panel{bottom:calc(128px + env(safe-area-inset-bottom));max-height:calc(100vh - 152px - env(safe-area-inset-top))}
-body.search-open.has-exp .panel{bottom:calc(188px + env(safe-area-inset-bottom));max-height:calc(100vh - 204px - env(safe-area-inset-top))}
+.panel{animation:panelIn .22s ease-out;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));max-height:calc(var(--vh) - 92px - env(safe-area-inset-top) - var(--kb,0px));overflow:auto;background:rgba(27,28,32,.97);border:1px solid var(--line);border-radius:18px;padding:18px;z-index:4;display:none;box-shadow:0 16px 44px rgba(0,0,0,.55)}
+body.has-exp .panel{bottom:calc(128px + env(safe-area-inset-bottom));max-height:calc(var(--vh) - 144px - env(safe-area-inset-top))}
+body.search-open .panel{bottom:calc(128px + env(safe-area-inset-bottom));max-height:calc(var(--vh) - 152px - env(safe-area-inset-top))}
+body.search-open.has-exp .panel{bottom:calc(188px + env(safe-area-inset-bottom));max-height:calc(var(--vh) - 204px - env(safe-area-inset-top))}
 .panel h3{margin:0 0 10px;font-size:18px;font-weight:700;letter-spacing:.01em}
 .panel h3.sec{margin:22px 0 4px;font-size:15px;color:var(--muted);font-weight:700}
 .panel h3.sec:first-of-type{margin-top:6px}
@@ -80,10 +85,10 @@ textarea{line-height:1.55;resize:vertical}
 .editbar #f_save{flex:2;min-height:50px;padding:13px 0;font-size:16px;font-weight:700;background:var(--primary);border-color:var(--accent);color:#fff}
 .editbar #f_cancel{flex:1;min-height:50px;padding:13px 0;font-size:15px}
 .editbar #f_del{flex:none;background:none;border:0;color:var(--red);font-size:14px;padding:13px 4px;min-height:50px}
-#edit{max-height:min(62vh,calc(100vh - 96px));padding:12px 14px}
-body.has-exp #edit{max-height:min(62vh,calc(100vh - 148px))}
-body.search-open #edit{max-height:min(62vh,calc(100vh - 156px))}
-body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
+#edit{max-height:min(62vh,calc(var(--vh) - 96px));padding:12px 14px}
+body.has-exp #edit{max-height:min(62vh,calc(var(--vh) - 148px))}
+body.search-open #edit{max-height:min(62vh,calc(var(--vh) - 156px))}
+body.search-open.has-exp #edit{max-height:min(62vh,calc(var(--vh) - 208px))}
 #edit h3{font-size:16px;margin-bottom:2px}
 #edit label{margin:9px 0 4px;font-size:12px}
 #edit input,#edit select,#edit textarea{min-height:44px;padding:10px 12px;font-size:15px}
@@ -92,7 +97,7 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
 #edit .twocol>div{min-width:0;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:12px;padding:2px 10px 10px}
 #edit .chips{gap:6px;margin-top:6px;flex-wrap:wrap;overflow:visible;padding-bottom:2px}
 #edit .chips::-webkit-scrollbar{display:none}
-#edit .chip{flex:0 0 auto;min-height:40px;padding:7px 12px;font-size:13px;white-space:nowrap}
+#edit .chip{flex:0 0 auto;min-height:44px;padding:7px 12px;font-size:13px;white-space:nowrap}
 #edit #f_d{min-height:44px;max-height:96px;line-height:1.45}
 #edit #f_links{max-height:190px;padding:4px}
 #edit .linkrow{min-height:44px;padding:5px 8px;gap:8px;font-size:14px}
@@ -105,12 +110,28 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
 .listrow{padding:13px 8px;border-bottom:1px solid #2a2b32;cursor:pointer;border-radius:10px;min-height:56px}.listrow:active{background:rgba(255,255,255,.05)}
 .listrow:last-child{border-bottom:0}
 .listrow b{font-size:15px}
+.badge{display:inline-block;font-size:11px;line-height:1.5;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.badge.bad{color:#ff8a80;border-color:#5a2b28}
+.badge.warn{color:#ffb454;border-color:#5a4325}
+.badge.review{color:#cfcfd6}
+.reviewbar{position:sticky;bottom:-14px;margin:12px -16px -14px;padding:10px 16px 14px;background:rgba(27,28,32,.98);border-top:1px solid var(--line);display:flex;gap:8px}
+.reviewbar button{flex:1 1 0;min-width:0;min-height:48px;padding:10px 2px;font-size:15px;white-space:nowrap}
+.reviewbar .ok{border-color:#3d6b4f;color:#9fe8bb}
+.reviewbar .no{border-color:#6b3d3d;color:#ff9d97}
+.listq{width:100%;box-sizing:border-box;margin:2px 0 8px}
+.cardmeta{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6}
+.healthstrip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.healthchip{flex:none;border:1px solid var(--line2);border-radius:999px;background:var(--surface2);color:var(--muted);min-height:36px;padding:5px 12px;font-size:13px;cursor:pointer}.healthchip b{color:var(--text);font-weight:700}.healthchip.warn{border-color:#7a5a1e;color:#ffd9a0}.healthchip.bad{border-color:#7a2a2a;color:#ff9d97}.timeline{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.timeline .tl-row{font-size:13px;color:var(--muted);line-height:1.7}.timeline .tl-row b{color:var(--text);font-weight:600}
+.cardmeta .conf-hi{color:#9fe8bb}.cardmeta .conf-mid{color:#ffd9a0}.cardmeta .conf-lo{color:#ff9d97}
+.corepin{color:#ffb454;font-size:12px}
+
+
 .sugrow{padding:12px 0;border-bottom:1px solid #2a2b32}
 .logrow{padding:7px 0;border-bottom:1px solid #2a2b32}
 .floatbtn{min-height:48px;font-size:15px;position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;display:none;border-radius:999px;padding:9px 20px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #retry{z-index:7;border-color:var(--amber);color:var(--amber);background:rgba(36,26,13,.95)}
 #toast{animation:panelIn .2s ease-out;position:fixed;top:calc(16px + env(safe-area-inset-top));max-width:92vw;text-align:center;left:50%;transform:translateX(-50%);background:rgba(38,92,52,.96);color:#fff;padding:11px 20px;border-radius:999px;display:none;z-index:9;font-size:14px;box-shadow:0 10px 28px rgba(0,0,0,.5);line-height:1.45}
 
+@media (min-width:700px) and (max-width:899px){.panel{left:24px;right:24px}}
 @media (min-width:900px){
  canvas{cursor:grab}
  canvas:active{cursor:grabbing}
@@ -121,15 +142,15 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
  #expstrip{left:50%;right:auto;transform:translateX(-50%);bottom:82px;width:max-content;max-width:min(860px,calc(100vw - 48px));border-radius:999px;justify-content:center}
  body.search-open #expstrip{bottom:142px}
  #searchbar{left:50%;right:auto;transform:translateX(-50%);bottom:82px;width:min(640px,calc(100vw - 48px));border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
- .panel{left:auto;right:24px;width:min(560px,calc(100vw - 48px));bottom:92px;max-height:calc(100vh - 124px)}
- body.has-exp .panel{bottom:136px;max-height:calc(100vh - 168px)}
- body.search-open .panel{bottom:152px;max-height:calc(100vh - 184px)}
- body.search-open.has-exp .panel{bottom:196px;max-height:calc(100vh - 228px)}
- #detail{max-height:min(46vh,calc(100vh - 124px))}
- #edit{max-height:min(72vh,calc(100vh - 124px))}
- body.has-exp #edit{max-height:min(72vh,calc(100vh - 168px))}
- body.search-open #edit{max-height:min(72vh,calc(100vh - 184px))}
- body.search-open.has-exp #edit{max-height:min(72vh,calc(100vh - 228px))}
+ .panel{left:auto;right:24px;width:min(560px,calc(100vw - 48px));bottom:92px;max-height:calc(var(--vh) - 124px)}
+ body.has-exp .panel{bottom:136px;max-height:calc(var(--vh) - 168px)}
+ body.search-open .panel{bottom:152px;max-height:calc(var(--vh) - 184px)}
+ body.search-open.has-exp .panel{bottom:196px;max-height:calc(var(--vh) - 228px)}
+ #detail{max-height:min(46vh,calc(var(--vh) - 124px))}
+ #edit{max-height:min(72vh,calc(var(--vh) - 124px))}
+ body.has-exp #edit{max-height:min(72vh,calc(var(--vh) - 168px))}
+ body.search-open #edit{max-height:min(72vh,calc(var(--vh) - 184px))}
+ body.search-open.has-exp #edit{max-height:min(72vh,calc(var(--vh) - 228px))}
  button:hover{border-color:var(--line2);background:#2a2b33}
  .tag:hover,.chip:hover{border-color:var(--accent);color:var(--text)}
  .listrow:hover{background:rgba(255,255,255,.03)}
@@ -137,6 +158,8 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
  .linkrow.on:hover{background:var(--accent-bg)}
  #expstrip button:hover{filter:brightness(1.15)}
  .panel{animation-name:panelIn}
+ .hintbar{bottom:78px}
+ body.has-exp .hintbar{bottom:152px}
  #nav button{font-size:15px}
  .listrow{padding:12px 10px}
  ::-webkit-scrollbar{width:10px;height:10px}
@@ -145,37 +168,39 @@ body.search-open.has-exp #edit{max-height:min(62vh,calc(100vh - 208px))}
 }
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:20;color:var(--muted);font-size:16px;transition:opacity .3s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body class="cur-graph"><div id="loading">加载中…</div>
+</style></head><body class="cur-graph"><div id="loading" role="status">加载中…</div><script>setTimeout(function(){if(!window.__amReady){var l=document.getElementById("loading");if(l){l.innerHTML="加载失败，可能是脚本错误或网络问题。 <button type=\"button\" onclick=\"location.reload()\">点这里重试</button>";}}},8000);</script>
 <input type="file" id="file" accept=".json" style="display:none">
-<div id="searchbar"><input id="q" placeholder="搜名称/拼音首字母，如 wyy、cf" autocomplete="off" enterkeyhint="search"><button id="qclear" style="flex:none;min-width:48px;display:none" aria-label="清空">✕</button><div id="qhint"></div></div>
+<div id="hint" class="hintbar" aria-hidden="true">拖动平移 · 双指缩放 · 点节点看详情 · 长按节点编辑</div>
+<div id="searchbar"><input id="q" aria-label="搜索资产" placeholder="搜名称/拼音首字母，如 wyy、cf、okey://" autocomplete="off" enterkeyhint="search"><button id="qclear" style="flex:none;min-width:48px;display:none" aria-label="清空">✕</button><div id="qhint" aria-live="polite"></div></div>
 <div id="expstrip"></div>
 <button id="retry" class="floatbtn">没连上服务器，点这里重新连接</button>
 <button id="saveretry" class="floatbtn" style="top:calc(64px + env(safe-area-inset-top));border-color:var(--amber);color:var(--amber);background:rgba(36,26,13,.95)">保存没成功，点这里重试</button>
-<nav id="nav"><button data-view="graph" class="on">图</button><button data-view="list">清单</button><button data-view="search">搜索</button><button data-view="edit">编辑</button><button data-view="settings">设置</button></nav>
-<canvas id="c"></canvas>
+<nav id="nav" aria-label="视图切换"><button type="button" data-view="graph" class="on" aria-current="page" aria-label="关系图">图</button><button type="button" data-view="list" aria-label="记忆清单">清单</button><button type="button" data-view="search" aria-label="搜索">搜索</button><button type="button" data-view="edit" aria-label="编辑">编辑</button><button type="button" data-view="review" aria-label="待审核">待审</button><button type="button" data-view="settings" aria-label="设置">设置</button></nav>
+<canvas id="c" role="img" aria-label="资产关系图：拖动平移、双指缩放、点节点看详情，长按节点编辑；键盘方向键沿关系移动，回车打开详情"></canvas>
 <div class="panel" id="detail"></div>
-<div class="panel" id="edit"></div><div class="panel" id="listp"></div><div class="panel" id="cfgp"></div><div id="toast"></div>
-<script>
+<div class="panel" id="edit"></div><div class="panel" id="listp"></div><div class="panel" id="cfgp"></div><div id="toast" role="status" aria-live="polite"></div>
+<script>window.__amReady=true;
 const DEF_N=[];
-const RELS=["运行在","依赖","托管于","备份到","登录用","有关"];
+const RELS=["运行在","依赖","托管于","备份到","登录用","有关","supersedes"];
 const DEF_E=[];
 let N=DEF_N,E=DEF_E;
 const normE=es=>es.map(e=>{const r=e[2]==="托管"?"托管于":e[2];return[e[0],e[1],RELS.includes(r)?r:"有关"]});
 let serverEtag=null,serverLoaded=false;
 function showRetry(on){document.getElementById("retry").style.display=on?"block":"none";}
+function fetchTO(u,o,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||10000);return fetch(u,Object.assign({},o,{signal:c.signal})).finally(()=>clearTimeout(t))}
 function loadServerData(keepLocal){
- return fetch("/api/data").then(r=>{if(!r.ok)throw 0;serverEtag=r.headers.get("ETag");return r.json()})
+ return fetchTO("/api/data",null,10000).then(r=>{if(!r.ok)throw 0;serverEtag=r.headers.get("ETag");return r.json()})
  .then(d=>{if(d&&Array.isArray(d.N)&&Array.isArray(d.E)){
    // Never silently overwrite unsynced local edits on reconnect.
    let local=null;try{local=JSON.parse(localStorage.getItem("assetmap"))}catch(e){}
    const hasUnsynced=keepLocal||unsynced||(local&&local.unsynced);
    if(hasUnsynced&&local&&Array.isArray(local.N)&&Array.isArray(local.E)){
      if(keepLocal||confirm("这台设备上有还没保存到服务器的改动。\n点「确定」保留本地改动（稍后点上方按钮保存），点「取消」丢弃本地改动、加载服务器数据。")){
-       N=local.N;E=normE(local.E);serverLoaded=true;showRetry(false);layout();seedSlotOverrides();contentSeq++;markUnsynced(true);return true}}
-   const first=!serverLoaded;N=d.N;E=normE(d.E);serverLoaded=true;showRetry(false);layout();seedSlotOverrides();savedContentSeq=contentSeq;markUnsynced(false);_expSig="";renderExpiry();if(first&&window.fit)fit();return true}
+       N=local.N;E=normE(local.E);_scoreQ=null;serverLoaded=true;showRetry(false);layout();seedSlotOverrides();contentSeq++;markUnsynced(true);return true}}
+   const first=!serverLoaded;N=d.N;E=normE(d.E);_scoreQ=null;serverLoaded=true;showRetry(false);layout();seedSlotOverrides();savedContentSeq=contentSeq;markUnsynced(false);_expSig="";renderExpiry();if(first&&window.fit)fit();return true}
   throw 0})
  .catch(()=>{serverLoaded=false;serverEtag=null;
-  try{const l=JSON.parse(localStorage.getItem("assetmap"));if(l&&Array.isArray(l.N)&&Array.isArray(l.E)){N=l.N;E=normE(l.E);layout();seedSlotOverrides();if(l.unsynced){contentSeq++;markUnsynced(true)}}}catch(e){}
+  try{const l=JSON.parse(localStorage.getItem("assetmap"));if(l&&Array.isArray(l.N)&&Array.isArray(l.E)){N=l.N;E=normE(l.E);_scoreQ=null;layout();seedSlotOverrides();if(l.unsynced){contentSeq++;markUnsynced(true)}}}catch(e){}
   showRetry(true);return false})}
 document.getElementById("retry").onclick=()=>loadServerData().then(ok=>toast(ok?"连上了":"还是连不上服务器",3000));
 let undoStack=[];
@@ -190,11 +215,12 @@ let saveSeq=0,saveDirty=false,pendingPositionOnly=true,queuedPositionOnly=true,q
 // sent body never matched and the banner never cleared after success.
 function markUnsynced(on){unsynced=on;document.getElementById("saveretry").style.display=on?"block":"none";
  try{localStorage.setItem("assetmap",JSON.stringify({N,E,unsynced:on,ts:Date.now()}))}catch(e){}}
-function payload(){return JSON.stringify({N:N.map(n=>{const o={...n};delete o.vx;delete o.vy;if(autoPlaced.has(n)){delete o.x;delete o.y}return o}),E})}
+function payload(){return JSON.stringify({N:N.map(n=>{const o={...n};delete o.vx;delete o.vy;delete o.pinned;if(autoPlaced.has(n)){delete o.x;delete o.y}return o}),E})}
 function save(silent,positionOnly){
+ if(!positionOnly)_scoreQ=null; // in-place node edits must not keep stale search scores
  if(positionOnly)positionsDirty=true;
  wake();
- if(!positionOnly)contentSeq++;
+ if(!positionOnly){contentSeq++;try{localStorage.setItem("assetmap",JSON.stringify({N,E,unsynced:true,ts:Date.now()}))}catch(e){}}
  else if(unsynced&&hasContent()){markUnsynced(true);return} // keep the drag local
  if(!serverLoaded){saveDirty=true;markUnsynced(true);showRetry(true);if(!silent)toast("还没连上服务器，改动先留在这台设备上",3500);return}
  saveSeq++;saveDirty=true;
@@ -224,7 +250,7 @@ async function doSave(silent,positionOnly,seq,attempt){
    const g=await fetch("/api/data");if(!g.ok)throw new Error("get");
    const d=await g.json();serverEtag=g.headers.get("ETag");
    const selId=sel?sel.id:null;
-   N=d.N;E=normE(d.E);undoStack=[];
+   N=d.N;E=normE(d.E);_scoreQ=null;undoStack=[];
    N.forEach(n=>{if(pos[n.id]){n.x=pos[n.id].x;n.y=pos[n.id].y}});seedSlotOverrides();
    layout();if(selId)sel=byId(selId)||null;
    saveInFlight=false;await doSave(silent,true,seq,attempt+1);return}
@@ -252,17 +278,37 @@ addEventListener("beforeunload",e=>{
 function snapshot(){undoStack.push(payload());if(undoStack.length>30)undoStack.shift()}
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms||1600)}
 const daysUntil=e=>{const[a,b,c]=String(e).split("-").map(Number);const t=new Date();return Math.round((new Date(a,b-1,c)-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)};
+const _todayStr=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
+function nodeBadge(n){const out=[];const today=_todayStr();
+ const exp=n.expires_at||n.e;
+ if(exp){const d=daysUntil(exp);if(d<0)out.push('<span class="badge bad">已过期</span>');else if(d<=7)out.push('<span class="badge warn">剩'+d+'天到期</span>')}
+ else{const vt=n.valid_to;if(vt&&vt<today)out.push('<span class="badge bad">已过期</span>');else if(vt&&daysUntil(vt)<=7)out.push('<span class="badge warn">剩'+daysUntil(vt)+'天到期</span>')}
+ if(n.next_review_at&&n.next_review_at<today)out.push('<span class="badge review">待复核</span>');
+ if((n.status||"active")==="pending")out.push('<span class="badge warn">待审</span>');
+ return out.join("")}
+
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cv=document.getElementById("c"),ctx=cv.getContext("2d");
-let W,H,scale=.85,ox=0,oy=0,sel=null,_userCam=false,_rsT=null;
+let W,H,scale=.85,ox=0,oy=0,sel=null,_kbSel=null,_userCam=false,_rsT=null;
 // Desktop-only anisotropic view transform: stored positions are tall
 // (shared with mobile), so stretch x / compress y at render time only.
 // Node circles/labels stay round because only centres are transformed.
 const VK=()=>innerWidth>=900?{x:1.3,y:.88}:{x:1,y:1}; // stored anchors are already wide
 const px=n=>n.x*VK().x,py=n=>n.y*VK().y;
 function rs(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;if(!ox){ox=W/2;oy=H/2}}
-addEventListener("resize",()=>{rs();clearTimeout(_rsT);_rsT=setTimeout(()=>{if(window.fit&&curView==="graph"){fit();setTimeout(()=>{if(!_userCam&&curView==="graph")fit()},1200)}},150)});rs();
+addEventListener("resize",()=>{rs();clearTimeout(_rsT);_rsT=setTimeout(()=>{if(window.fit&&curView==="graph"&&!_userCam){fit();setTimeout(()=>{if(!_userCam&&curView==="graph")fit()},1200)}},150)});rs();
 function layout(){N.forEach((n,i)=>{if(n.x===undefined){autoPlaced.add(n);const a=i/N.length*6.28;n.x=Math.cos(a)*260;n.y=Math.sin(a)*260}n.vx=n.vx||0;n.vy=n.vy||0})}
+// New nodes only: settle near the centroid of their linked neighbours in
+// the nearest free gap. Existing nodes (incl. manual positions) untouched;
+// no full relayout. Falls back to the existing circle placement.
+function placeNear(n){const nb=E.filter(([a,b])=>a===n.id||b===n.id).map(([a,b])=>byId(a===n.id?b:a)).filter(m=>m&&m!==n&&Number.isFinite(m.x));
+ if(!nb.length)return;
+ const cx=nb.reduce((s,m)=>s+m.x,0)/nb.length,cy=nb.reduce((s,m)=>s+m.y,0)/nb.length;
+ let best=null,bd=Infinity;
+ for(let k=0;k<24;k++){const a=k/24*6.2832,r=70+Math.floor(k/8)*55,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
+  let md=Infinity;for(const m of N){if(m===n)continue;const d=Math.hypot(m.x-x,m.y-y);if(d<md)md=d}
+  if(md<bd){bd=md;best={x,y}}}
+ if(best){n.x=best.x;n.y=best.y;n.vx=0;n.vy=0}}
 layout();
 let _deg=null;const deg=()=>{if(_deg)return _deg;const m={};E.forEach(([a,b])=>{m[a]=(m[a]||0)+1;m[b]=(m[b]||0)+1});return _deg=m};const degDirty=()=>{_deg=null};
 const radius=n=>11+Math.sqrt(deg()[n.id]||0)*6;
@@ -271,7 +317,7 @@ const byId=id=>N.find(n=>n.id===id);
 const normQ=v=>String(v||"").toLowerCase().replace(/[\s\-_.\/+]+/g,"");
 const PYI={"主":"z","页":"y","域":"y","名":"m","邮":"y","箱":"x","笔":"b","记":"j","本":"b","一":"y","加":"j","荣":"r","耀":"y","路":"l","由":"y","新":"x","闻":"w","网":"w","易":"y","云":"y","资":"z","产":"c","地":"d","图":"t","本":"b","模":"m","型":"x","令":"l","牌":"p","服":"f","务":"w","器":"q","账":"z","号":"h","存":"c","储":"c","游":"y","戏":"x","平":"p","台":"t","设":"s","备":"b","代":"d","理":"l","邮":"y","件":"j","密":"m","码":"m","库":"k","备":"b","份":"f","家":"j","里":"l","上":"s","其":"q","他":"t","尾":"w","专":"z","线":"x","机":"j","器":"q","人":"r","助":"z","手":"s","会":"h","员":"y","音":"y","乐":"y","手":"s","电":"d","脑":"n","屏":"p","幕":"m","摄":"s","像":"x","头":"t","打":"d","印":"y","扫":"s","描":"m","硬":"y","盘":"p","内":"n","存":"c","显":"x","卡":"k","显":"x","示":"s","键":"j","盘":"p","鼠":"s","标":"b","耳":"e","麦":"m","音":"y","箱":"x","充":"c","电":"d","宝":"b","手":"s","表":"b","平":"p","板":"b","电":"d","视":"s","盒":"h","子":"z","光":"g","猫":"m","交":"j","换":"h","无":"w","线":"x","中":"z","继":"j","桥":"q","接":"j","口":"k","协":"x","议":"y","证":"z","书":"s","密":"m","钥":"y","订":"d","阅":"y","会":"h","员":"y","视":"s","频":"p","直":"z","播":"b","下":"x","载":"z","上":"s","传":"c","同":"t","步":"b","监":"j","控":"k","日":"r","志":"z","数":"s","据":"j","库":"k","缓":"h","存":"c","队":"d","列":"l","任":"r","务":"w","定":"d","时":"s","提":"t","醒":"x","到":"d","期":"q"};
 const initials=v=>[...String(v||"")].map(c=>PYI[c]||(/[a-z0-9]/i.test(c)?c.toLowerCase():"")).join("");
-const ALIASES={cf:"cloudflare",token:"token 令牌",server:"服务器",gh:"github 代码",dns:"dns 去广告",rss:"rss 订阅",vault:"vaultwarden 密码库",vps:"vps 代理",proxy:"代理",llm:"本地模型 大模型",domain:"域名",mail:"域名邮箱 email",home:"主页 homepage",backup:"备份 backups",news:"新闻",laptop:"笔记本",phone:"手机",router:"路由器 router"};
+const ALIASES={cf:"cloudflare",gh:"github 代码",dns:"dns 去广告",vault:"密码库",llm:"本地模型 大模型",assetmap:"记忆地图 资产地图 关系图 资源图",mail:"域名邮箱 email",home:"主页 homepage",laptop:"笔记本",phone:"手机",router:"路由"};
 function fieldScore(text,q){const t=normQ(text);if(!t||!q)return 0;
  // Greedy in-order alignment: partial matches count too, so the more query
  // characters a node matches, the higher it ranks. Consecutive runs and
@@ -305,7 +351,7 @@ function bestMatch(q){let best=null,bs=0;for(const n of N){const s=scoreNode(n,q
 // fuzzy-search:end
 // Old seed nodes have no g field; keep their original groups until edited.
 // Once g exists, an empty value explicitly means 其他. Any other text is a free-form group.
-const LEGACY_GROUPS={domain:"云服务",cf:"云服务",home:"云服务",api:"云服务",r2:"云服务",mail:"云服务",token:"凭证",gh:"凭证",router:"设备",server:"设备",laptop:"设备",phone:"设备",vault:"自托管",news:"自托管",rss:"自托管",dns:"自托管",vps:"网络",proxy:"网络"};
+const LEGACY_GROUPS={domain:"云服务",cf:"云服务",home:"云服务",r2:"云服务",mail:"云服务",token:"凭证",gh:"凭证"};
 const GROUP_ORDER=["云服务","设备","自托管","网络","凭证","代理"];
 const GROUP_ALIASES={"网上":"云服务","家里":"设备","服务":"自托管","账号凭证":"凭证"};
 const KNOWN_GROUP_STYLE={"云服务":{x:0,y:-277,c:"rgba(244,132,95,.06)"},"设备":{x:-521,y:277,c:"rgba(155,231,196,.055)"},"自托管":{x:277,y:277,c:"rgba(142,202,230,.055)"},"网络":{x:605,y:-277,c:"rgba(255,143,163,.06)"},"凭证":{x:-605,y:-277,c:"rgba(196,167,255,.06)"},"网上":{x:0,y:-277,c:"rgba(244,132,95,.06)"},"家里":{x:-521,y:277,c:"rgba(155,231,196,.055)"},"服务":{x:277,y:277,c:"rgba(142,202,230,.055)"},"账号凭证":{x:-605,y:-277,c:"rgba(196,167,255,.06)"},"代理":{x:605,y:-277,c:"rgba(255,143,163,.06)"},"其他":{c:"rgba(180,180,180,.05)"}};
@@ -331,7 +377,7 @@ function groupLayout(){const names=groupNames(),custom=names.filter(g=>!GROUP_OR
 // each node to its slot, which keeps bubbles separated and labels spaced;
 // dragging a node re-seats its slot where it was dropped.
 let _slots=null,_slotSig="",_slotOverride={};
-function seedSlotOverrides(){_slotOverride={};N.forEach(n=>{if(!autoPlaced.has(n)&&Number.isFinite(n.x)&&Number.isFinite(n.y))_slotOverride[n.id]={x:n.x,y:n.y}});_slots=null;wake()}
+function seedSlotOverrides(){_slotOverride={};N.forEach(n=>{if(!autoPlaced.has(n)&&Number.isFinite(n.x)&&Number.isFinite(n.y)){_slotOverride[n.id]={x:n.x,y:n.y};n.pinned=true}});_slots=null;wake()}
 function groupSlots(){const sig=N.map(n=>n.id+":"+groupOf(n)+":"+(deg()[n.id]||0)).join("|");
  if(_slots&&sig===_slotSig)return _slots;_slotSig=sig;_slots={};
  const gl=groupLayout();
@@ -340,6 +386,9 @@ function groupSlots(){const sig=N.map(n=>n.id+":"+groupOf(n)+":"+(deg()[n.id]||0
   ms.forEach((n,i)=>{const r=g.r*Math.sqrt((i+.5)/ms.length),a=i*2.399963;
    _slots[n.id]={x:g.x+Math.cos(a)*r*1.25,y:g.y+Math.sin(a)*r*.78}})}
  for(const id in _slotOverride)if(_slots[id])_slots[id]=_slotOverride[id];
+ // Pinned (user-dropped or stored) nodes anchor at their saved spot,
+ // so the physics spring can never pull them away after a drop.
+ for(const n of N)if(n.pinned&&Number.isFinite(n.x)&&Number.isFinite(n.y))_slots[n.id]={x:n.x,y:n.y};
  return _slots}
 // Node icons: hand-drawn vector glyphs (consistent 1.8-ish stroke, round caps)
 // instead of mixed emoji/unicode symbols, so every type looks like one set.
@@ -394,6 +443,7 @@ function step(drag){let _maxV=0;
  for(const [i,j] of E){const a=byId(i),b=byId(j);if(!a||!b)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-201)*.0015; // weak springs: slots own the layout
   a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
  const slots=groupSlots();for(const n of N){const t=slots[n.id];if(t&&n!==drag){n.vx+=(t.x-n.x)*.035;n.vy+=(t.y-n.y)*.035}
+  if(n.pinned&&n!==drag)continue; // user-dropped node: drop point is final
   if(n===drag)continue;n.vx*=.82;n.vy*=.82;if(Math.abs(n.vx)<.02)n.vx=0;if(Math.abs(n.vy)<.02)n.vy=0;n.x+=n.vx;n.y+=n.vy;_maxV=Math.max(_maxV,Math.abs(n.vx),Math.abs(n.vy))}
  return _maxV}
 let drag=null,impact=null,camAnim=null,dragSnapped=false;
@@ -403,25 +453,31 @@ function impactSet(){if(!impact)return null;const s=new Set([impact]);let change
 let _idle=0,_drawing=false;
 function wake(){_idle=0;if(!_drawing){_drawing=true;requestAnimationFrame(draw)}}
 ["pointerdown","pointermove","wheel","keydown","input","resize","touchstart"].forEach(ev=>addEventListener(ev,wake,{passive:true}));
+function neighbourSet(n){const s=new Set([n.id]);for(const [a,b] of E){if(a===n.id)s.add(b);else if(b===n.id)s.add(a)}return s}
+function focusSets(n){const l1=neighbourSet(n),l2=new Set(l1);for(const [a,b] of E){if(l1.has(a))l2.add(b);if(l1.has(b))l2.add(a)}return{l1,l2}}
 function draw(){
+ applyFollow();
  degDirty();const _v=step(drag);ctx.clearRect(0,0,W,H);{const bg=ctx.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);bg.addColorStop(0,"#17181d");bg.addColorStop(1,"#0e0f12");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)}ctx.save();ctx.translate(ox,oy);ctx.scale(scale*devicePixelRatio,scale*devicePixelRatio);
  const gl=groupLayout(),_glabs=[];for(const gname of groupNames()){const g=gl[gname],ms=N.filter(n=>groupOf(n)===gname);if(!ms.length)continue;
   const xs=ms.map(px),ys=ms.map(py),pad=26,x0=Math.min(...xs)-pad,y0=Math.min(...ys)-pad-22,x1=Math.max(...xs)+pad,y1=Math.max(...ys)+pad;
   ctx.fillStyle=g.c;ctx.strokeStyle="rgba(255,255,255,.08)";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x0,y0,x1-x0,y1-y0,22);ctx.fill();ctx.stroke();
   _glabs.push({t:gname+" · "+ms.length,x0,y0,x1,y1})}
- const imp=impactSet(),_placed=N.map(n=>({x:px(n)-radius(n)*.75,y:py(n)-radius(n)*.75,w:radius(n)*1.5,h:radius(n)*1.5}));
+ const imp=impactSet(),_elab=[],_placed=N.map(n=>({x:px(n)-radius(n)*.75,y:py(n)-radius(n)*.75,w:radius(n)*1.5,h:radius(n)*1.5}));
  for(const [i,j,rel] of E){const a=byId(i),b=byId(j);if(!a||!b)continue;const hot=sel&&(i===sel.id||j===sel.id);
   const impHot=imp&&rel!=="有关"&&imp.has(i)&&imp.has(j);
   ctx.strokeStyle=impHot?"rgba(255,90,60,.95)":hot?"rgba(255,209,102,.95)":"rgba(255,255,255,.17)";ctx.lineWidth=impHot?3:hot?2.4:1.1;ctx.lineCap="round";
-  ctx.globalAlpha=imp?(impHot?1:.1):1;
+  ctx.globalAlpha=imp?(impHot?1:.1):(sel&&!hot ? .18 : 1);
   ctx.beginPath();ctx.moveTo(px(a),py(a));ctx.lineTo(px(b),py(b));ctx.stroke();
   const ang=Math.atan2(py(b)-py(a),px(b)-px(a)),rb=radius(b)+3,ax=px(b)-Math.cos(ang)*rb,ay=py(b)-Math.sin(ang)*rb;
   ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ax,ay);
   ctx.lineTo(ax-Math.cos(ang-.42)*8,ay-Math.sin(ang-.42)*8);ctx.lineTo(ax-Math.cos(ang+.42)*8,ay-Math.sin(ang+.42)*8);ctx.fill();ctx.globalAlpha=1;
-  const lab=rel&&rel!=="有关"?rel:null;if(lab&&(hot||scale>.75)){ctx.font="11px system-ui";ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="rgba(14,15,18,.85)";ctx.strokeText(lab,(px(a)+px(b))/2,(py(a)+py(b))/2-5);ctx.fillStyle="rgba(255,255,255,.55)";ctx.fillText(lab,(px(a)+px(b))/2,(py(a)+py(b))/2-5)}}
+  const lab=rel&&rel!=="有关"?rel:null;if(lab&&hot&&innerWidth>=700){const efs=Math.max(12,12/scale);ctx.font="600 "+efs+"px system-ui";const ew=ctx.measureText(lab).width+8,eh=efs*1.25,ecx=(px(a)+px(b))/2,ecy=(py(a)+py(b))/2-5;const ebox={x:ecx-ew/2,y:ecy-eh/2,w:ew,h:eh};const ehit=_elab.some(b=>ebox.x<b.x+b.w&&ebox.x+ew>b.x&&ebox.y<b.y+b.h&&ebox.y+eh>b.y)||_placed.some(b=>ebox.x<b.x+b.w&&ebox.x+ew>b.x&&ebox.y<b.y+b.h&&ebox.y+eh>b.y);if(!ehit){_elab.push(ebox);ctx.textAlign="center";ctx.lineWidth=Math.max(3,3/scale);ctx.strokeStyle="rgba(14,15,18,.85)";ctx.strokeText(lab,ecx,ecy);ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillText(lab,ecx,ecy)}}}
  const q=document.getElementById("q").value.trim();const scores=q?searchScores(q):null;const maxSc=scores?Math.max(0,...scores.values()):0;
- for(const n of N){const r=radius(n),sc=scores?scores.get(n.id)||0:0;ctx.globalAlpha=q?(sc?(sc>=maxSc*.85?1:sc>=maxSc*.6?.75:sc>=maxSc*.4?.55:.38):.14):1;
+ const _fs=sel&&!imp?focusSets(sel):null,_focusSet=_fs?_fs.l1:null;
+  for(const n of N){const r=radius(n),sc=scores?scores.get(n.id)||0:0;ctx.globalAlpha=q?(sc?(sc>=maxSc*.85?1:sc>=maxSc*.6?.75:sc>=maxSc*.4?.55:.38):.14):1;
   if(imp&&!imp.has(n.id))ctx.globalAlpha=Math.min(ctx.globalAlpha,.15);
+   if(_fs&&!_fs.l2.has(n.id))ctx.globalAlpha=Math.min(ctx.globalAlpha,.22);
+   else if(_fs&&!_fs.l1.has(n.id))ctx.globalAlpha=Math.min(ctx.globalAlpha,.5)
   ctx.fillStyle=imp&&imp.has(n.id)?(n.id===impact?"#ff5252":"#ff8a3d"):COLORS[n.t]||`hsl(${[...(n.t||"服务")].reduce((a,c)=>a+c.charCodeAt(0)*37,0)%360} 70% 72%)`;ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=10;ctx.shadowOffsetY=3;ctx.beginPath();ctx.arc(px(n),py(n),r,0,7);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;if(sel===n){ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(px(n),py(n),r+3.5,0,7);ctx.stroke()}
   drawIcon(n,r,px(n),py(n));
   if(n.e){const days=daysUntil(n.e);ctx.strokeStyle=days<0?"#ff5252":days<90?"#ffb454":"#8a8a5a";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(px(n),py(n),r+6,0,7);ctx.stroke()}
@@ -429,10 +485,11 @@ function draw(){
  // Labels: try to show every label at fit zoom. Screen-constant ~12px text,
  // priority = selected/search hit > expiry > degree; a lower-priority label
  // is skipped only when its box would overlap an already-placed label.
- {const placed=_placed,fs=Math.min(20,Math.max(10,11/scale)); // ~11px screen text at fit
+ {const placed=_placed,fs=Math.max(13,13/scale); // LOD: below scale .55 only sel/search/near-expiry labels draw
   const cand=[...N].sort((a,b)=>((sel===b)-(sel===a))+(((q&&(scores?.get(b.id)||0)>0))-((q&&(scores?.get(a.id)||0)>0)))+((!!b.e)-(!!a.e))+((deg()[b.id]||0)-(deg()[a.id]||0)));
   ctx.textAlign="center";
   for(const n of cand){const r=radius(n),sc=scores?scores.get(n.id)||0:0;
+    if(scale<.55&&sel!==n&&!(_fs&&_fs.l1.has(n.id))&&!(q&&sc>0)&&!(n.e&&daysUntil(n.e)<90))continue; // LOD dot-only at fit-out zoom
    ctx.font="600 "+fs+"px system-ui";const w=ctx.measureText(n.n).width+4,h=fs*(n.e?2.05:1.12);
    const overlaps=(xx,yy)=>placed.some(b=>xx<b.x+b.w&&xx+w>b.x&&yy<b.y+b.h&&yy+h>b.y);
    const candPos=[[px(n)-w/2,py(n)+r+3],[px(n)-w/2,py(n)-r-3-h],
@@ -449,7 +506,7 @@ function draw(){
   ctx.globalAlpha=1}
  // Group labels: top layer, offset to the first hull corner/edge spot that
  // does not cover a node circle or node label.
- ctx.textAlign="left";for(const L of _glabs){const gfs=Math.min(20,Math.max(10,11.5/scale));ctx.font="700 "+gfs+"px system-ui";
+ ctx.textAlign="left";for(const L of _glabs){const gfs=Math.max(12,12/scale);ctx.font="700 "+gfs+"px system-ui";
   const gw=ctx.measureText(L.t).width+gfs*1.4,gh=gfs*1.7;
   const cand=[[L.x0+10,L.y0+8],[(L.x0+L.x1-gw)/2,L.y0+8],[L.x1-gw-10,L.y0+8],
    [L.x0+10,L.y1-gh-8],[L.x1-gw-10,L.y1-gh-8],[L.x0+10,L.y0-gh-6]];
@@ -458,37 +515,53 @@ function draw(){
   ctx.fillStyle="rgba(16,17,20,.88)";ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=1;
   ctx.beginPath();ctx.roundRect(lx,ly,gw,gh,gh/2);ctx.fill();ctx.stroke();
   ctx.fillStyle="rgba(255,255,255,.97)";ctx.fillText(L.t,lx+gfs*.7,ly+gh*.72)}
- ctx.restore();if(!drag&&!camAnim&&_v<.05&&++_idle>90){_drawing=false;return}if(_v>=.05||drag||camAnim)_idle=0;requestAnimationFrame(draw)}
+ ctx.restore();const _fp=followPending();if(!drag&&!camAnim&&!_fp&&_v<.005&&++_idle>90){_drawing=false;return}if(_v>=.05||drag||camAnim||_fp)_idle=0;requestAnimationFrame(draw)}
 wake();
 // gestures: drag node / pan / pinch
 const ptrs=new Map();let pinch0=null,pan0=null,moved=false,dragOff=null;
+// Direct gesture follow: handlers write the camera/node position
+// immediately (1:1 with the pointer). Browsers coalesce touch pointermove
+// events (~60ms apart), so every move event is expanded with
+// getCoalescedEvents() and applied in order: the drawn path follows the
+// finger trajectory instead of jumping between throttled events. No
+// catch-up lag, no capped-step pursuit, no settle jump on release.
+function followPending(){return false}
+function applyFollow(){}
+let _pinchAnchor=null; // world point pinned under the pinch midpoint (CSS px space, zoom 1)
+let lpTimer=null,lpNode=null,lpFired=false,lpT0=0,lpX=0,lpY=0;function clearLP(){if(lpTimer){clearTimeout(lpTimer);lpTimer=null}lpNode=null}
 const toWorld=(x,y)=>({x:(x*devicePixelRatio-ox)/(scale*devicePixelRatio*VK().x),y:(y*devicePixelRatio-oy)/(scale*devicePixelRatio*VK().y)});
 // Screen-space hit test: every node is tappable within at least 30 CSS px on
-// screen, however far zoomed out. In world units that is 30/scale; the node's
+// screen, however far zoomed out. In world units that is 44/scale; the node's
 // own radius (+8 padding) wins when zoomed in. Nearest centre wins overlaps.
 function pickNode(x,y){const w=toWorld(x,y);let best=null,bd=Infinity;
  for(const n of N){const d=Math.hypot((n.x-w.x)*VK().x,(n.y-w.y)*VK().y);
-  if(d<=Math.max(radius(n)+8,30/scale)&&d<bd){best=n;bd=d}}
+  if(d<=Math.max(radius(n)+8,44/scale)&&d<bd){best=n;bd=d}}
  return best}
 cv.addEventListener("pointerdown",e=>{_userCam=true;camAnim=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
- if(ptrs.size===2){if(drag&&moved)save(true,true);const p=[...ptrs.values()];pinch0={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),s:scale};drag=null;dragOff=null}
- else{const w=toWorld(e.clientX,e.clientY);drag=edit.style.display==="block"?null:pickNode(e.clientX,e.clientY);dragOff=drag?{x:drag.x-w.x,y:drag.y-w.y}:null;pan0={x:e.clientX,y:e.clientY,ox,oy}}});
-cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(ptrs.size===2&&pinch0){const p=[...ptrs.values()],cx=(p[0].x+p[1].x)/2,cy=(p[0].y+p[1].y)/2,w=toWorld(cx,cy);scale=Math.min(3,Math.max(.15,pinch0.s*Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/pinch0.d));ox=cx*devicePixelRatio-w.x*VK().x*scale*devicePixelRatio;oy=cy*devicePixelRatio-w.y*VK().y*scale*devicePixelRatio;moved=true;return}
- if(drag){if(!moved&&pan0&&Math.abs(e.clientX-pan0.x)+Math.abs(e.clientY-pan0.y)<=6)return;const w=toWorld(e.clientX,e.clientY);if(!dragSnapped){snapshot();dragSnapped=true}drag.x=w.x+(dragOff?dragOff.x:0);drag.y=w.y+(dragOff?dragOff.y:0);drag.vx=drag.vy=0;moved=true}
- else if(pan0){ox=pan0.ox+(e.clientX-pan0.x)*devicePixelRatio;oy=pan0.oy+(e.clientY-pan0.y)*devicePixelRatio;if(Math.abs(e.clientX-pan0.x)+Math.abs(e.clientY-pan0.y)>6)moved=true}});
-cv.addEventListener("pointerup",e=>{ptrs.delete(e.pointerId);
+ if(ptrs.size===2){clearLP();if(drag&&moved)save(true,true);const p=[...ptrs.values()];pinch0={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),s:scale};_pinchAnchor=toWorld((p[0].x+p[1].x)/2,(p[0].y+p[1].y)/2);drag=null;dragOff=null}
+ else{const w=toWorld(e.clientX,e.clientY);drag=edit.style.display==="block"?null:pickNode(e.clientX,e.clientY);dragOff=drag?{x:drag.x-w.x,y:drag.y-w.y}:null;pan0={x:e.clientX,y:e.clientY,ox,oy};if(drag){lpNode=drag;lpT0=performance.now();lpX=e.clientX;lpY=e.clientY;const _lpid=e.pointerId;lpTimer=setTimeout(()=>{lpTimer=null;if(ptrs.size!==1||moved||!lpNode||!ptrs.has(_lpid))return;const _cp=ptrs.get(_lpid);if(Math.hypot(_cp.x-lpX,_cp.y-lpY)>10||performance.now()-lpT0<500)return;lpFired=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}sel=lpNode;_kbSel=lpNode;showEdit(lpNode.id)},550)}}});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;
+ const _evs=(typeof e.getCoalescedEvents==="function"&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
+ for(const ev of _evs){ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});if(lpTimer&&Math.hypot(ev.clientX-lpX,ev.clientY-lpY)>10)clearLP();
+  if(ptrs.size===2&&pinch0){const p=[...ptrs.values()],cx=(p[0].x+p[1].x)/2,cy=(p[0].y+p[1].y)/2;scale=Math.min(3,Math.max(.15,pinch0.s*Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/pinch0.d));ox=cx*devicePixelRatio-_pinchAnchor.x*VK().x*scale*devicePixelRatio;oy=cy*devicePixelRatio-_pinchAnchor.y*VK().y*scale*devicePixelRatio;moved=true;wake();continue}
+  if(drag){if(lpFired)continue;if(!moved&&pan0&&Math.abs(ev.clientX-pan0.x)+Math.abs(ev.clientY-pan0.y)<=6)continue;const w=toWorld(ev.clientX,ev.clientY);if(!dragSnapped){snapshot();dragSnapped=true}drag.x=w.x+(dragOff?dragOff.x:0);drag.y=w.y+(dragOff?dragOff.y:0);drag.vx=drag.vy=0;moved=true;wake()}
+  else if(pan0){ox=pan0.ox+(ev.clientX-pan0.x)*devicePixelRatio;oy=pan0.oy+(ev.clientY-pan0.y)*devicePixelRatio;if(Math.abs(ev.clientX-pan0.x)+Math.abs(ev.clientY-pan0.y)>6)moved=true;wake()}}});
+function settleFollow(){} // direct follow: nothing pending to settle
+cv.addEventListener("pointerup",e=>{ptrs.delete(e.pointerId);const _lp=lpFired;clearLP();lpFired=false;settleFollow();
  if(ptrs.size>0)return;
- if(!moved&&drag)showDetail(drag);else if(!moved&&!drag){if(edit.style.display==="block"&&!guardLeave())return;hidePanels()}
- if(moved&&drag){autoPlaced.delete(drag);_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}
- drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
-cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);if(moved&&drag){autoPlaced.delete(drag);_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false});
+ if(_lp){}else if(!moved&&drag&&(e.pointerType==="mouse"||drag===sel))showDetail(drag);else if(!moved&&drag){hideAll();sel=drag;_kbSel=drag;wake()}else if(!moved&&!drag){if(edit.style.display==="block"&&!guardLeave())return;hidePanels()}
+ if(moved&&drag){autoPlaced.delete(drag);drag.pinned=true;_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}
+ drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false;_pinchAnchor=null});
+cv.addEventListener("pointercancel",e=>{clearLP();lpFired=false;ptrs.delete(e.pointerId);settleFollow();if(moved&&drag){autoPlaced.delete(drag);drag.pinned=true;_slotOverride[drag.id]={x:drag.x,y:drag.y};_slots=null;save(true,true)}drag=null;dragOff=null;pan0=null;pinch0=null;dragSnapped=false;_pinchAnchor=null});
 cv.addEventListener("wheel",e=>{_userCam=true;camAnim=null;e.preventDefault();const w=toWorld(e.clientX,e.clientY);scale=Math.min(3,Math.max(.15,scale*(e.deltaY<0?1.1:.9)));ox=e.clientX*devicePixelRatio-w.x*VK().x*scale*devicePixelRatio;oy=e.clientY*devicePixelRatio-w.y*VK().y*scale*devicePixelRatio},{passive:false});
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("lostpointercapture",()=>clearLP());
 const detail=document.getElementById("detail"),edit=document.getElementById("edit");
 let detailRelOpenId=null; // relations start collapsed for each newly opened node
-function hideAll(){detail.style.display=edit.style.display=document.getElementById("listp").style.display=document.getElementById("cfgp").style.display="none"}
+function syncHint(){document.body.classList.toggle("panel-open",!!document.querySelector(".panel[style*='block']"))}
+function hideAll(){detail.style.display=edit.style.display=document.getElementById("listp").style.display=document.getElementById("cfgp").style.display="none";syncHint()}
 function syncExp(){document.body.classList.toggle("has-exp",!!window._expHas&&curView==="graph"&&!searchOpen)}
-function setNav(v){curView=v;document.body.className=document.body.className.replace(/\bcur-\w+\b/g,"").trim();document.body.classList.add("cur-"+v);if(searchOpen)document.body.classList.add("search-open");document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.view===v));syncExp()}
+function setNav(v){curView=v;document.body.className=document.body.className.replace(/\bcur-\w+\b/g,"").trim();document.body.classList.add("cur-"+v);if(searchOpen)document.body.classList.add("search-open");document.querySelectorAll("#nav button").forEach(b=>{const _on=b.dataset.view===v;b.classList.toggle("on",_on);if(_on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});syncExp()}
 function hidePanels(){closeSearch(false);hideAll();sel=null;impact=null;detailRelOpenId=null;curView="graph";setNav("graph")}
 let searchOpen=false;
 function closeSearch(restoreNav=true){if(!searchOpen)return;searchOpen=false;document.body.classList.remove("search-open");
@@ -511,7 +584,7 @@ function setView(v){
  if(v==="edit"&&!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}
  if(!guardLeave())return;
  closeSearch(false);curView=v;setNav(v);
- if(v==="graph")hidePanels();else if(v==="list")showList();else if(v==="edit")showEdit(null);else if(v==="settings")showConfig()}
+ if(v==="graph")hidePanels();else if(v==="list")showList();else if(v==="edit")showEdit(null);else if(v==="review")showReview();else if(v==="settings")showConfig()}
 document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 window.toggleImpact=id=>{impact=impact===id?null:id;showDetail(byId(id))};
 function impactChain(rootId){ // BFS levels: who breaks, layer by layer, with path
@@ -532,19 +605,21 @@ function impactHtml(n){if(impact!==n.id)return "";
 window.toggleDetailRels=()=>{const box=document.getElementById("detail-rels"),btn=document.getElementById("detail-relhead");if(!box||!btn||btn.disabled)return;
  const open=box.hidden;box.hidden=!open;btn.classList.toggle("open",open);btn.setAttribute("aria-expanded",String(open));detailRelOpenId=open&&sel?sel.id:null;
  if(open&&sel)requestAnimationFrame(()=>panToNode(sel))};
-function showDetail(n){panelOpenMark();closeSearch(false);if(edit.style.display==="block"||document.getElementById("cfgp").style.display==="block"){if(!guardLeave())return}if(impact&&impact!==n.id)impact=null;if(detailRelOpenId!==n.id)detailRelOpenId=null;sel=n;hideAll();setNav("graph");detail.style.display="block";
+function showDetail(n,noPan){panelOpenMark();closeSearch(false);if(edit.style.display==="block"||document.getElementById("cfgp").style.display==="block"){if(!guardLeave())return}if(impact&&impact!==n.id)impact=null;if(detailRelOpenId!==n.id)detailRelOpenId=null;sel=n;_kbSel=n;hideAll();setNav("graph");detail.style.display="block";syncHint();
  const relEdges=E.filter(([a,b])=>(a===n.id||b===n.id)&&byId(a===n.id?b:a)),relOpen=detailRelOpenId===n.id&&relEdges.length>0;
- detail.innerHTML=`<h3>${esc(n.n)} <span class="muted">${esc(n.t===groupOf(n)?n.t:n.t+" · "+groupOf(n))}</span></h3>
+ detail.innerHTML=`<h3>${esc(n.n)} <span class="muted">${esc(n.t===groupOf(n)?n.t:n.t+" · "+groupOf(n))}</span>${nodeBadge(n)}</h3>
  <div class="muted desc">${esc(n.d||"")}${n.d?" · ":""}${n.e?`<span class="exp">到期 ${n.e}（${daysUntil(n.e)<0?"已过期 "+(-daysUntil(n.e))+" 天":"还剩 "+daysUntil(n.e)+" 天"}）</span>`:n.no_expiry?`无期`:`<span class="exp">到期未填，编辑时补选</span>`}</div>
  <button type="button" id="detail-relhead" class="relhead${relOpen?" open":""}" aria-expanded="${relOpen}" aria-controls="detail-rels" onclick="toggleDetailRels()"${relEdges.length?"":" disabled"}><span>关系 · ${relEdges.length}条</span><span class="arrow">▸</span></button>
  <div class="reltags" id="detail-rels"${relOpen?"":" hidden"}>${relEdges.map(([a,b,rel])=>{const o=byId(a===n.id?b:a);
    const txt=a===n.id?`→ ${o.n} · ${rel||"有关"}`:`${o.n} · ${rel||"有关"}→我`;
    return `<button type="button" class="tag" onclick="jump('${o.id}')">${esc(txt)}</button>`}).join("")}</div>
  ${impactHtml(n)}
- <div class="detailbar"><button onclick="toggleImpact('${n.id}')" style="${impact===n.id?"border-color:#ff8a3d;color:#ff8a3d;background:#2e1c10;font-weight:700":""}">${impact===n.id?"取消高亮":"影响谁"}</button><button onclick="showEdit('${n.id}')">编辑</button><button onclick="hidePanels()">关闭</button></div>`;panToNode(n)}
+ ${(n.status||"active")==="pending"?`<div class="reviewbar"><button class="ok" onclick="reviewNode('${n.id}',true)">通过（进正式区）</button><button class="no" onclick="reviewNode('${n.id}',false)">驳回（置失效）</button></div>`:""}
+ ${(()=>{const rows=[];if(n.recorded_at)rows.push(["记录",n.recorded_at]);if(n.valid_from)rows.push(["生效",n.valid_from]);if(n.updated_at)rows.push(["核实",n.updated_at]);if(n.next_review_at)rows.push(["下次复核",n.next_review_at]);if(n.e)rows.push(["到期",n.e]);if(n.valid_to)rows.push(["失效于",n.valid_to]);if(n.invalidated_at)rows.push(["置失效",n.invalidated_at]);const supBy=N.filter(m=>m.superseded_by===n.id).map(m=>m.n||m.id);if(n.superseded_by){const o=byId(n.superseded_by);rows.push(["被替代",o?(o.n||o.id):n.superseded_by])}if(supBy.length)rows.push(["替代了",supBy.join("、")]);if(n.source)rows.push(["来源",n.source]);return rows.length?`<div class="timeline"><div class="muted">时间线</div>${rows.map(([k,v])=>`<div class="tl-row"><b>${esc(k)}</b> · ${esc(String(v))}</div>`).join("")}</div>`:""})()}
+ <div class="detailbar"><button onclick="toggleImpact('${n.id}')" style="${impact===n.id?"border-color:#ff8a3d;color:#ff8a3d;background:#2e1c10;font-weight:700":""}">${impact===n.id?"取消高亮":"影响谁"}</button><button onclick="showEdit('${n.id}')">编辑</button><button onclick="hidePanels()">关闭</button></div>`;if(!noPan)panToNode(n)}
 window.jump=id=>{const n=byId(id);if(n)showDetail(n)};
 window.hidePanels=hidePanels;
-window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.display==="block"&&!guardLeave())return;if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const n=id?byId(id):{id:"n"+Date.now()+Math.floor(Math.random()*1e6),n:"",t:"服务",d:"",e:"",no_expiry:false,g:""};hideAll();setNav("edit");edit.style.display="block";edit.scrollTop=0;
+window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.display==="block"&&!guardLeave())return;if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const n=id?byId(id):{id:"n"+Date.now()+Math.floor(Math.random()*1e6),n:"",t:"服务",d:"",e:"",no_expiry:false,g:"",source:"",confidence:null,updated_at:null,source_id:"",kind:"",status:"active",valid_from:"",valid_to:null,recorded_at:"",invalidated_at:null,expires_at:null,next_review_at:"",superseded_by:null,sensitivity:"shared"};hideAll();setNav("edit");edit.style.display="block";syncHint();edit.scrollTop=0;
  const types=[...new Set([...N.map(m=>m.t),n.t].map(v=>(v||"").trim()).filter(Boolean))];
  const curGroup=groupOf(n);
  const groups=groupNames();if(!groups.includes(curGroup))groups.splice(groups.includes("其他")?groups.length-1:groups.length,0,curGroup);
@@ -559,10 +634,21 @@ window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.di
  <div class="chips" id="f_tchips">${types.map(t=>`<button type="button" class="chip${t===n.t?" on":""}" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>
  <div><label>分组（点选或自己写）</label><input id="f_g" value="${esc(curGroup)}" maxlength="20" autocomplete="off">
  <div class="chips" id="f_gchips">${groups.map(g=>`<button type="button" class="chip${g===curGroup?" on":""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div></div></div>
- <label>一句话说明（可空）</label><textarea id="f_d" rows="1" maxlength="500">${esc(n.d||"")}</textarea>
- <label>到期（必选）</label><div class="row">
+ <label>一句话说明（可空）</label><textarea id="f_d" rows="1" maxlength="500">${esc(n.d||"")}</textarea><div class="muted" style="font-size:12px;margin-top:2px">引用节点写 assetmap://节点id，引用 Okey 令牌写 okey://域/令牌名，只写引用不写密钥原文（格式不对只提示，不拦存量）。</div>
+ <label>来源（可空）</label><input id="f_source" maxlength="200" value="${esc(n.source||"")}" autocomplete="off" placeholder="如 existing-asset-map / 官网 / 用户确认">
+ <div class="twocol"><div><label>置信度（0–1，可空）</label><input id="f_conf" inputmode="decimal" value="${n.confidence==null?"":n.confidence}" autocomplete="off" placeholder="如 0.9"></div>
+ <div><label>更新时间（可空）</label><input id="f_upd" value="${esc(n.updated_at||"")}" autocomplete="off" placeholder="如 2027-01-02"></div></div>
+ <div class="twocol"><div><label>事实类型 kind（资产可空）</label><select id="f_kind"><option value="">（空，资产）</option>${["preference","constraint","conclusion","lesson","procedure","episode"].map(k=>`<option value="${k}"${n.kind===k?" selected":""}>${k}</option>`).join("")}</select></div>
+ <div><label>状态 status</label><select id="f_status">${["active","pending","invalidated","archived"].map(k=>`<option value="${k}"${(n.status||"active")===k?" selected":""}>${k}</option>`).join("")}</select></div></div>
+ <div class="twocol"><div><label>来源记录 source_id（可空）</label><input id="f_sid" maxlength="200" value="${esc(n.source_id||"")}" autocomplete="off" placeholder="记录ID/对话轮次"></div>
+ <div><label>被取代 superseded_by（可空）</label><input id="f_supby" maxlength="60" value="${esc(n.superseded_by||"")}" autocomplete="off" placeholder="新事实节点id"></div></div>
+ <div class="twocol"><div><label>敏感度 sensitivity</label><select id="f_sens"><option value="shared"${n.sensitivity!=="pointer-only"?" selected":""}>shared</option><option value="pointer-only"${n.sensitivity==="pointer-only"?" selected":""}>pointer-only</option></select></div>
+ <div><label>世界时间起 valid_from（可空）</label><input id="f_vfrom" value="${esc(n.valid_from||"")}" autocomplete="off" placeholder="如 2027-01-02"></div></div>
+ <div class="twocol"><div><label>世界时间止 valid_to（可空）</label><input id="f_vto" value="${esc(n.valid_to||"")}" autocomplete="off" placeholder="失效时回填，不删"></div>
+ <div><label>下次复核 next_review_at（可空）</label><input id="f_nrev" value="${esc(n.next_review_at||"")}" autocomplete="off" placeholder="如 2027-04-02"></div></div>
+ <label>到期</label><div class="row">
  <button type="button" id="f_exp_none">无期</button>
- <button type="button" id="f_exp_date">选日期</button></div>
+ <button type="button" id="f_exp_date">选日期</button>${id&&!n.e&&!n.no_expiry?'<button type="button" id="f_exp_keep">保持未填</button>':""}</div>
  <input id="f_e" type="date" value="${n.e||""}" style="display:none">
  <label>它和谁有关？已连 <span id="f_linkcount">${linkedCount}</span> 个 <span class="muted">（默认同组+已连，搜索看全部）</span></label>
  <input id="f_linkq" placeholder="搜索全部节点" autocomplete="off" style="margin-bottom:6px">
@@ -581,14 +667,16 @@ window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.di
  document.querySelectorAll("#f_gchips .chip").forEach(c=>c.onclick=()=>{gInput.value=c.dataset.g;paintG()});
  gInput.addEventListener("input",paintG);
  // expiry segmented
- let expChoice=n.e?"date":(n.no_expiry?"none":null);
- const paintExp=()=>{const a=document.getElementById("f_exp_none"),b=document.getElementById("f_exp_date");
+ let expChoice=n.e?"date":(n.no_expiry?"none":(id?"keep":null));
+ const paintExp=()=>{const a=document.getElementById("f_exp_none"),b=document.getElementById("f_exp_date"),kp=document.getElementById("f_exp_keep");
   const base="min-height:44px;padding:10px 0;font-size:15px;border-radius:12px";
   a.style.cssText=base+(expChoice==="none"?";background:#1d5c7a;border-color:#7bd3f7;color:#fff;font-weight:700":"");
   b.style.cssText=base+(expChoice==="date"?";background:#1d5c7a;border-color:#7bd3f7;color:#fff;font-weight:700":"");
+  if(kp)kp.style.cssText=base+(expChoice==="keep"?";background:#1d5c7a;border-color:#7bd3f7;color:#fff;font-weight:700":"");
   document.getElementById("f_e").style.display=expChoice==="date"?"block":"none"};
  document.getElementById("f_exp_none").onclick=()=>{expChoice="none";paintExp()};
  document.getElementById("f_exp_date").onclick=()=>{expChoice="date";paintExp()};
+ {const kp=document.getElementById("f_exp_keep");if(kp)kp.onclick=()=>{expChoice="keep";paintExp()}}
  paintExp();
  const fd=document.getElementById("f_d");const growD=()=>{fd.style.height="auto";fd.style.height=Math.min(96,fd.scrollHeight)+"px"};fd.addEventListener("focus",growD);fd.addEventListener("input",growD);
  // relation filter + highlight + count
@@ -602,18 +690,26 @@ window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.di
  // Enter in name/type/filter must not submit anything
  ["f_n","f_t","f_g","f_linkq"].forEach(i=>document.getElementById(i).addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault()}));
  if(!id)setTimeout(()=>document.getElementById("f_n").focus(),60);
- const editState=()=>JSON.stringify([document.getElementById("f_n").value,tInput.value,gInput.value,document.getElementById("f_d").value,expChoice,document.getElementById("f_e").value,
+ const editState=()=>JSON.stringify([document.getElementById("f_n").value,tInput.value,gInput.value,document.getElementById("f_d").value,document.getElementById("f_source").value,document.getElementById("f_conf").value,document.getElementById("f_upd").value,document.getElementById("f_kind").value,document.getElementById("f_status").value,document.getElementById("f_sid").value,document.getElementById("f_supby").value,document.getElementById("f_sens").value,document.getElementById("f_vfrom").value,document.getElementById("f_vto").value,document.getElementById("f_nrev").value,expChoice,document.getElementById("f_e").value,
   [...document.querySelectorAll(".linkrow")].map(r=>[r.querySelector(".f_link").checked,r.querySelector(".f_rel").value])]);
  const editInit=editState();dirtyCheck=()=>edit.style.display==="block"&&editState()!==editInit;
  document.getElementById("f_cancel").onclick=()=>{if(guardLeave())hidePanels()};
  document.getElementById("f_save").onclick=()=>{
   if(!document.getElementById("f_n").value.trim()){toast("名称还没填",3000);document.getElementById("f_n").focus();return}
-  if(!expChoice){toast("到期必选：无期，还是选日期？",3000);return}
+  if(!expChoice){toast("到期要选：无期、具体日期，或保持未填",3000);return}
   if(expChoice==="date"&&!document.getElementById("f_e").value){toast("选了日期就把日期填上",3000);return}
+  const confRaw=document.getElementById("f_conf").value.trim();let confVal=null;
+  if(confRaw!==""){confVal=Number(confRaw);if(!Number.isFinite(confVal)||confVal<0||confVal>1){toast("置信度要填 0 到 1 之间的数字，或留空",3000);document.getElementById("f_conf").focus();return}}
+  const updRaw=document.getElementById("f_upd").value.trim();
+  if(updRaw!==""&&!/^\d{4}-\d{2}-\d{2}([T ].*)?$/.test(updRaw)){toast("更新时间要 YYYY-MM-DD，或留空",3000);document.getElementById("f_upd").focus();return}
+  const kindV=document.getElementById("f_kind").value,sensV=document.getElementById("f_sens").value;
+  if(kindV&&confVal!==null&&confVal<0.5){toast("新事实置信度低于 0.50 拒绝入库，请改 pending 或留空待评",3000);document.getElementById("f_conf").focus();return}
+  if(sensV==="pointer-only"&&document.getElementById("f_d").value.indexOf("okey://")<0){toast("pointer-only 说明必须含 okey:// 引用，只存引用不存密钥原文",3000);document.getElementById("f_d").focus();return}
+  for(const [fid,flab] of [["f_vfrom","世界时间起"],["f_vto","世界时间止"],["f_nrev","下次复核"]]){const v=document.getElementById(fid).value.trim();if(v&&!/^\d{4}-\d{2}-\d{2}([T ].*)?$/.test(v)){toast(flab+"要 YYYY-MM-DD，或留空",3000);document.getElementById(fid).focus();return}}
   snapshot();dirtyCheck=null;
   n.n=document.getElementById("f_n").value.trim();n.t=cleanText(tInput.value)||"服务";
-  n.d=document.getElementById("f_d").value;n.e=expChoice==="date"?document.getElementById("f_e").value:null;n.no_expiry=expChoice==="none";n.g=cleanGroup(gInput.value)||"其他";
-  if(!byId(n.id)){N.push(n);layout()}
+  n.d=document.getElementById("f_d").value;n.e=expChoice==="date"?document.getElementById("f_e").value:null;n.no_expiry=expChoice==="none";if(expChoice==="keep"){n.e=null;n.no_expiry=false}n.g=cleanGroup(gInput.value)||"其他";n.source=document.getElementById("f_source").value.trim();n.confidence=confVal;n.updated_at=updRaw||null;n.kind=kindV||null;n.status=document.getElementById("f_status").value;n.source_id=document.getElementById("f_sid").value.trim();n.superseded_by=document.getElementById("f_supby").value.trim()||null;n.sensitivity=sensV;n.valid_from=document.getElementById("f_vfrom").value.trim()||null;n.valid_to=document.getElementById("f_vto").value.trim()||null;n.next_review_at=document.getElementById("f_nrev").value.trim()||null;
+  if(!byId(n.id)){N.push(n);layout();placeNear(n)}
   const old=E.filter(([a,b])=>a===n.id||b===n.id);
   E=E.filter(([a,b])=>a!==n.id&&b!==n.id);
   document.querySelectorAll(".f_link:checked").forEach(cb=>{const l=cb.value;
@@ -621,15 +717,63 @@ window.showEdit=id=>{panelOpenMark();if(document.getElementById("cfgp").style.di
    const ex=old.find(([a,b])=>(a===n.id&&b===l)||(a===l&&b===n.id));
    E.push(ex?[ex[0],ex[1],rel]:[n.id,l,rel])});
   save();showDetail(n)};
- const del=document.getElementById("f_del");if(del)del.onclick=()=>{if(confirm("删除 "+n.n+"？删了可以撤销上一步")){snapshot();dirtyCheck=null;N=N.filter(m=>m.id!==n.id);E=E.filter(([a,b])=>a!==n.id&&b!==n.id);save();hidePanels()}}};
-let listFilter="全部";
-function showList(){panelOpenMark();const lp=document.getElementById("listp");hideAll();setNav("list");lp.style.display="block";
- const sortKey=n=>n.e?n.e:(n.no_expiry?"9999-2":"9999-1");
+ const del=document.getElementById("f_del");if(del)del.onclick=()=>{const aff=E.filter(([a,b])=>a===n.id||b===n.id);
+  const lines=aff.slice(0,8).map(([a,b,rel])=>{const o=byId(a===n.id?b:a);return (a===n.id?("→ "+o.n):(o.n+" →我"))+" · "+(rel||"有关")});
+  const extra=aff.length>8?("\n…等共 "+aff.length+" 条边"):"";
+  if(confirm("删除 "+n.n+"？\n将同时删除它的 "+aff.length+" 条边：\n"+(lines.join("\n")||"（无）")+extra+"\n删了可以撤销上一步")){snapshot();dirtyCheck=null;N=N.filter(m=>m.id!==n.id);E=E.filter(([a,b])=>a!==n.id&&b!==n.id);save();hidePanels()}}};
+let listFilter="全部";let listLayer="全部";let listQ="",listKind="全部",listStatus="全部";
+function reviewNode(id,pass){
+ const n=byId(id);if(!n||!serverLoaded){toast("还没连上服务器，先重新连接再改",3500);return}
+ const today=_todayStr();
+ if(pass){n.status="active";n.invalidated_at=null}
+ else{n.status="invalidated";n.valid_to=n.valid_to||today;n.invalidated_at=today}
+ contentSeq++;_scoreQ=null;save(false,false);
+ toast(pass?"已通过，进入正式区":"已驳回，置为失效（保留节点）",3000);
+ setTimeout(()=>{if(curView==="review")showReview();else showDetail(n,true)},500)}
+function showReview(){panelOpenMark();const lp=document.getElementById("listp");hideAll();setNav("review");lp.style.display="block";syncHint();
+ const pend=N.filter(n=>(n.status||"active")==="pending").sort((a,b)=>((b.confidence??-1)-(a.confidence??-1))||String(b.updated_at||"").localeCompare(String(a.updated_at||"")));
+ lp.innerHTML="<h3>待审核（"+pend.length+"）</h3><div class=\"muted\" style=\"margin:2px 0 6px\">按置信度从高到低。通过进入正式区（active），驳回置失效（invalidated，不删节点），都留变更记录。点节点看详情。</div>"
+ +(pend.length?"":'<div class="muted">待审区是空的。</div>')
+ +pend.map(n=>`<div class="listrow" onclick="jump('${n.id}')"><b>${esc(n.n)}</b>${nodeBadge(n)} <span class="muted">${esc(n.t)} · ${esc(n.kind||"资产")} · 置信度 ${n.confidence==null?"未评级":n.confidence} · ${esc(n.source||"无来源")}</span><div class="muted">${esc(n.d||"")}</div></div>`).join("");
+ lp.querySelectorAll(".listrow").forEach(r=>{})}
+window.reviewNode=reviewNode;
+function showList(){panelOpenMark();const lp=document.getElementById("listp");hideAll();setNav("list");lp.style.display="block";syncHint();
+ const layerOf=n=>String(n.d||"").includes("okey://")?"pointer":(n.source&&n.confidence!=null?"fact":"asset");
  const filters=["全部",...groupNames()];if(!filters.includes(listFilter))listFilter="全部";
- const shown=N.filter(n=>listFilter==="全部"||groupOf(n)===listFilter);
- lp.innerHTML="<h3>资产清单（按到期排）</h3>"+`<div class="listfilters">${filters.map(g=>`<button type="button" class="chip${g===listFilter?" on":""}" data-g="${esc(g)}">${esc(g)}${g==="全部"?"":" · "+N.filter(n=>groupOf(n)===g).length}</button>`).join("")}</div>`+(shown.length?"":"<div class=\"muted\">这一组还没有东西。</div>")+[...shown].sort((a,b)=>sortKey(a).localeCompare(sortKey(b))).map(n=>
- `<div class="listrow" onclick="jump('${n.id}')"><b>${esc(n.n)}</b> <span class="muted">${esc(n.t)} · 连线${deg()[n.id]||0}</span>${n.e?` <span class="exp">到期 ${n.e}（${daysUntil(n.e)<0?"已过期 "+(-daysUntil(n.e))+" 天":"还剩 "+daysUntil(n.e)+" 天"}）</span>`:n.no_expiry?` <span class="muted">无期</span>`:` <span class="exp">到期未填</span>`}<br><span class="muted">${esc(n.d||"")}</span></div>`).join("");
- lp.querySelectorAll(".listfilters .chip").forEach(c=>c.onclick=()=>{listFilter=c.dataset.g;showList()})};
+ const kindOpts=["全部",...new Set(N.map(n=>n.kind).filter(Boolean))];if(!kindOpts.includes(listKind))listKind="全部";
+ const statOpts=["全部","active","pending","invalidated","archived"];
+ const confCls=c=>c==null?"":(c>=0.9?"conf-hi":c>=0.7?"conf-mid":"conf-lo");
+ const coreScore=n=>{let s=0;const c=n.confidence;if(typeof c==="number")s+=c*2;if(n.kind)s+=1;if(n.e)s+=Math.max(0,1-daysUntil(n.e)/90);return s};
+ const qHit=n=>{if(!listQ)return 0;return scoreNode(n,listQ)};
+ let shown=N.filter(n=>(listFilter==="全部"||groupOf(n)===listFilter)
+   &&(listLayer==="全部"||layerOf(n)===listLayer||(listLayer==="asset"&&layerOf(n)==="asset"))
+   &&(listKind==="全部"||n.kind===listKind)
+   &&(listStatus==="全部"||(n.status||"active")===listStatus)
+   &&(!listQ||qHit(n)>0));
+ const core=listQ?[]:[...shown].filter(n=>(n.status||"active")==="active"&&(n.kind||n.confidence!=null)).sort((a,b)=>coreScore(b)-coreScore(a)).slice(0,5);
+ const coreIds=new Set(core.map(n=>n.id));
+ const rest=shown.filter(n=>!coreIds.has(n.id)).sort((a,b)=>listQ?(qHit(b)-qHit(a)):(a.e||"9999").localeCompare(b.e||"9999")||a.n.localeCompare(b.n,"zh"));
+ const row=n=>`<div class="listrow" data-id="${n.id}" onclick="jump('${n.id}')"><b>${esc(n.n)}</b>${nodeBadge(n)} <span class="muted">${esc(n.t)} · ${esc(groupOf(n))} · 连线${deg()[n.id]||0}</span><div class="cardmeta">${n.kind?`事实·${esc(n.kind)} · `:""}${n.confidence==null?'<span>未评级</span>':`<span class="${confCls(n.confidence)}">置信度 ${n.confidence}</span>`}${n.source?` · ${esc(n.source)}`:""}${n.e?` · 到期 ${n.e}`:""}${n.next_review_at?` · 复核 ${n.next_review_at}`:""}</div><div class="muted">${esc(n.d||"")}</div></div>`;
+ const _pend=N.filter(n=>(n.status||"active")==="pending").length;
+const _soon=N.filter(n=>(n.status||"active")==="active"&&n.e&&daysUntil(n.e)>=0&&daysUntil(n.e)<=7).length;
+const _over=N.filter(n=>(n.status||"active")==="active"&&n.e&&daysUntil(n.e)<0).length;
+const _rev=N.filter(n=>(n.status||"active")==="active"&&n.next_review_at&&String(n.next_review_at)<String(new Date().toISOString().slice(0,10))).length;
+const _unr=N.filter(n=>n.confidence==null).length;
+const healthHtml=`<div class="healthstrip" role="group" aria-label="健康度总览"><button type="button" class="healthchip" data-health="pending" aria-label="待审直达">待审 <b>${_pend}</b></button><button type="button" class="healthchip${_soon?" warn":""}" data-health="soon" aria-label="临期直达">临期7天 <b>${_soon}</b></button><button type="button" class="healthchip${_over?" bad":""}" data-health="overdue" aria-label="过期直达">过期 <b>${_over}</b></button><button type="button" class="healthchip${_rev?" warn":""}" data-health="review" aria-label="待复核直达">待复核 <b>${_rev}</b></button><button type="button" class="healthchip${_unr?" warn":""}" data-health="unrated" aria-label="未评级直达">未评级 <b>${_unr}</b></button></div>`;
+ lp.innerHTML=healthHtml+"<h3>记忆清单</h3><input id=\"listq\" class=\"listq\" aria-label=\"搜索记忆清单\" placeholder=\"搜名称/说明，如 okey、vault…\" value=\""+esc(listQ)+"\" autocomplete=\"off\">"
+ +`<div class="listfilters">${[["全部","全部层"],["asset","资产层"],["fact","事实层"],["pointer","私密指针层"]].map(([v,t])=>`<button type="button" class="chip${listLayer===v?" on":""}" aria-pressed="${listLayer===v}" data-layer="${v}">${t} · ${v==="全部"?N.length:N.filter(n=>layerOf(n)===v).length}</button>`).join("")}</div>`
+ +`<div class="listfilters">${filters.map(g=>`<button type="button" class="chip${g===listFilter?" on":""}" aria-pressed="${g===listFilter}" data-g="${esc(g)}">${esc(g)}${g==="全部"?"":" · "+N.filter(n=>groupOf(n)===g).length}</button>`).join("")}</div>`
+ +`<div class="listfilters">${kindOpts.map(k=>`<button type="button" class="chip${k===listKind?" on":""}" aria-pressed="${k===listKind}" data-kind="${esc(k)}">kind:${esc(k)}</button>`).join("")}${statOpts.map(k=>`<button type="button" class="chip${k===listStatus?" on":""}" aria-pressed="${k===listStatus}" data-status="${k}">状态:${k==="全部"?"全部":k}</button>`).join("")}</div>`
+ +(core.length&&!listQ?`<div class="muted" style="margin:6px 0 2px"><span class="corepin">★ 核心记忆</span></div>`+core.map(row).join(""):"")
+ +(shown.length?"":'<div class="muted">这一组还没有东西。</div>')
+ +rest.map(row).join("");
+ lp.querySelectorAll("[data-health]").forEach(b=>b.onclick=()=>{const k=b.getAttribute("data-health");listQ="";if(k==="pending"){showReview();return}if(k==="soon"||k==="overdue"){listStatus="active";listLayer="全部";listKind="全部";listFilter="全部";showList();const todayS=new Date().toISOString().slice(0,10);const rows=[...document.querySelectorAll("#listp .listrow")];const hit=rows.filter(r=>{const id=r.getAttribute("data-id");const n=byId(id);if(!n||!n.e)return false;const dd=daysUntil(n.e);return k==="soon"?(dd>=0&&dd<=7):dd<0});rows.forEach(r=>r.style.display=hit.includes(r)?"":"none");toast(k==="soon"?("临期 "+hit.length+" 条"):("过期 "+hit.length+" 条"),2400);return}if(k==="review"){listStatus="全部";showList();const rows=[...document.querySelectorAll("#listp .listrow")];const hit=rows.filter(r=>{const n=byId(r.getAttribute("data-id"));return n&&n.next_review_at&&String(n.next_review_at)<String(new Date().toISOString().slice(0,10))});rows.forEach(r=>r.style.display=hit.includes(r)?"":"none");toast("待复核 "+hit.length+" 条",2400);return}if(k==="unrated"){listStatus="全部";showList();const rows=[...document.querySelectorAll("#listp .listrow")];const hit=rows.filter(r=>{const n=byId(r.getAttribute("data-id"));return n&&n.confidence==null});rows.forEach(r=>r.style.display=hit.includes(r)?"":"none");toast("未评级 "+hit.length+" 条",2400);return}});
+ const qi=document.getElementById("listq");let _t=null;
+ qi.oninput=()=>{clearTimeout(_t);_t=setTimeout(()=>{listQ=qi.value.trim();const pos=qi.selectionStart;showList();const nq=document.getElementById("listq");nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}},180)};
+ lp.querySelectorAll(".chip[data-g]").forEach(c=>c.onclick=()=>{listFilter=c.dataset.g;showList()});
+ lp.querySelectorAll(".chip[data-layer]").forEach(c=>c.onclick=()=>{listLayer=c.dataset.layer;showList()});
+ lp.querySelectorAll(".chip[data-kind]").forEach(c=>c.onclick=()=>{listKind=c.dataset.kind;showList()});
+ lp.querySelectorAll(".chip[data-status]").forEach(c=>c.onclick=()=>{listStatus=c.dataset.status;showList()})};
 function fit(){if(!N.length)return;wake();
  // Bounds include node radius, group hull padding and label space below.
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
@@ -643,6 +787,7 @@ function fit(){if(!N.length)return;wake();
    if(rc.height&&rc.bottom>innerHeight/2)bottom=Math.max(bottom,innerHeight-rc.top+10)}}
  const top=14,left=14,right=14,availW=Math.max(200,innerWidth-left-right),availH=Math.max(200,innerHeight-top-bottom);
  scale=Math.max(.12,Math.min(1.6,Math.min(availW/(x1-x0),availH/(y1-y0))));
+ if(innerWidth<700&&innerHeight>innerWidth*1.25){const _pw=availW/(x1-x0)*1.35;scale=Math.max(.3,Math.min(1.6,Math.max(scale,Math.min(_pw,availH/(y1-y0)))))}
  ox=(left+availW/2)*devicePixelRatio-(x0+x1)/2*scale*devicePixelRatio;
  oy=(top+availH/2)*devicePixelRatio-(y0+y1)/2*scale*devicePixelRatio}
 window.fit=fit;setTimeout(()=>{if(!_userCam)fit()},600);setTimeout(()=>{if(!_userCam)fit()},1600);setTimeout(()=>{if(!_userCam)fit()},3200);
@@ -683,28 +828,42 @@ qEl.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=qEl.value.t
 function doBackup(){try{localStorage.setItem("assetmap-backup",JSON.stringify({N,E}))}catch(e){}
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({N,E},null,1)],{type:"application/json"}));
  a.download="asset-map-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("备份文件已下载")}
-function undoLast(){if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const last=undoStack.pop();if(!last){toast("没有可撤销的");return}const d=JSON.parse(last);N=d.N;E=normE(d.E);layout();seedSlotOverrides();positionsDirty=true;save(true);hidePanels();toast("已撤销")}window.undoLast=undoLast;
-function doExport(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({_说明:"资产地图数据。N=节点数组{id唯一标识勿改,n名称,t类型(自由文本),g分组(自由文本，空=其他),d说明,e到期日YYYY-MM-DD可空,x/y位置可忽略}；E=连线数组[起点id,终点id,关系]，关系∈运行在/依赖/托管于/备份到/登录用/有关，读法「A —关系→ B」。改完把整个文件发回，用户在设置里从文件恢复导入。不要编造到期日，不知道就留空。",N,E},null,1)],{type:"application/json"}));a.download="asset-map.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+function undoLast(){if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}const last=undoStack.pop();if(!last){toast("没有可撤销的");return}const d=JSON.parse(last);N=d.N;E=normE(d.E);_scoreQ=null;layout();seedSlotOverrides();positionsDirty=true;save(true);hidePanels();toast("已撤销")}window.undoLast=undoLast;
+function doExport(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({_说明:"记忆地图数据（旧称资产地图）。N=节点数组{id唯一标识勿改,n名称,t类型(自由文本),g分组(自由文本，空=其他),d说明,e到期日YYYY-MM-DD可空,x/y位置可忽略}；E=连线数组[起点id,终点id,关系]，关系∈运行在/依赖/托管于/备份到/登录用/有关/supersedes（新事实替代旧事实），读法「A —关系→ B」。节点可带 source来源/confidence置信度0-1/updated_at更新时间/source_id来源记录/kind六枚举/status四态/valid_from/valid_to世界时间/superseded_by/sensitivity；引用用 assetmap://<id>、okey://<域/令牌名> 只写引用不写密钥原文。改完把整个文件发回，用户在设置里从文件恢复导入。不要编造到期日，不知道就留空。",N,E},null,1)],{type:"application/json"}));a.download="asset-map.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 document.getElementById("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!serverLoaded){showRetry(true);toast("还没连上服务器，先重新连接再改",3500);return}if(!guardLeave())return;f.text().then(t=>{try{const d=JSON.parse(t);
  if(!Array.isArray(d.N)||!Array.isArray(d.E))throw 0;
  const ids=new Set();for(const m of d.N){if(!m||typeof m.id!=="string"||!/^[A-Za-z0-9_-]+$/.test(m.id)||ids.has(m.id)||typeof m.n!=="string"||!m.n.trim())throw 0;ids.add(m.id);
   if(m.t!==undefined&&typeof m.t!=="string")throw 0;if(m.d!==undefined&&typeof m.d!=="string")throw 0;
   if(m.g!==undefined&&m.g!==null&&typeof m.g!=="string")throw 0;
   if(m.no_expiry!==undefined&&typeof m.no_expiry!=="boolean")throw 0;
+  if(m.source!==undefined&&typeof m.source!=="string")throw 0;
+  if(m.confidence!==undefined&&m.confidence!==null&&!(typeof m.confidence==="number"&&m.confidence>=0&&m.confidence<=1))throw 0;
+  if(m.updated_at!==undefined&&m.updated_at!==null&&typeof m.updated_at!=="string")throw 0;
+  for(const _f of["source_id","valid_from","valid_to","recorded_at","invalidated_at","expires_at","next_review_at","superseded_by"])if(m[_f]!==undefined&&m[_f]!==null&&typeof m[_f]!=="string")throw 0;
+  if(m.kind!==undefined&&m.kind!==null&&!["preference","constraint","conclusion","lesson","procedure","episode"].includes(m.kind))throw 0;
+  if(m.status!==undefined&&m.status!==null&&!["active","pending","invalidated","archived"].includes(m.status))throw 0;
+  if(m.sensitivity!==undefined&&m.sensitivity!==null&&!["shared","pointer-only"].includes(m.sensitivity))throw 0;
   if(m.n.trim().length>60||(m.d||"").length>500)throw 0;
   if(m.e){if(!/^\d{4}-\d{2}-\d{2}$/.test(m.e))throw 0;const[a,b,c]=m.e.split("-").map(Number),dt=new Date(a,b-1,c);
    if(dt.getFullYear()!==a||dt.getMonth()!==b-1||dt.getDate()!==c)throw 0;m.no_expiry=false}
   for(const k of["x","y","vx","vy"])if(m[k]!==undefined&&!Number.isFinite(m[k]))throw 0;
-  m.n=m.n.trim();m.t=cleanText(m.t)||"服务";m.d=m.d||"";if("g" in m)m.g=cleanGroup(m.g)||"其他"}
+  m.n=m.n.trim();m.t=cleanText(m.t)||"服务";m.d=m.d||"";if("g" in m&&typeof m.g==="string"&&m.g.trim())m.g=cleanGroup(m.g)||"其他"}
  const pairs=new Set();for(const x of d.E){if(!Array.isArray(x)||x.length<2||x.length>3||!ids.has(x[0])||!ids.has(x[1])||x[0]===x[1])throw 0;
   const rel=x.length===3?(x[2]==="托管"?"托管于":x[2]):"有关";
   if(!RELS.includes(rel))throw new Error("文件里有不认识的关系「"+x[2]+"」，恢复已取消");
   x[2]=rel;
   const k=[x[0],x[1]].sort().join("|");if(pairs.has(k))throw 0;pairs.add(k)}
  if(d.N.length>500||d.E.length>2000)throw new Error("文件太大（节点上限500、连线2000），恢复已取消");
+ const _impData={N:d.N,E:normE(d.E)};
+ fetchTO("/api/import-preview",{method:"POST",headers:{"Content-Type":"application/json","X-Asset-Map":"1"},body:JSON.stringify(_impData)},15000).then(r=>r.json().then(j=>({s:r.status,j}))).then(({s,j})=>{
+  if(s!==200||!j.ok)throw new Error((j&&j.error)||"导入预检没通过");
+  const c=j.counts||{};const msg="导入预检通过（尚未写入）：\n新增 "+(c.added||0)+" 条、删除 "+(c.removed||0)+" 条、修改 "+(c.changed||0)+" 条、新置失效 "+(c.invalidated||0)+" 条。\n文件里 "+d.N.length+" 个节点 / "+d.E.length+" 条关系，现在 "+N.length+" 个节点 / "+E.length+" 条关系。\n确认后才真正写入，覆盖后可撤销上一步。";
+  if(!confirm(msg))return;
+  snapshot();N=_impData.N;E=_impData.E;_scoreQ=null;layout();seedSlotOverrides();positionsDirty=true;save();hidePanels();toast("已恢复")}).catch(err=>toast(err&&err.message?err.message:"导入预检失败，已取消写入",4000));
+ return;
  if(!confirm("用这个文件全量覆盖现在的图？\n文件里 "+d.N.length+" 个节点 / "+d.E.length+" 条关系，现在 "+N.length+" 个节点 / "+E.length+" 条关系。\n覆盖后可以撤销上一步（刷新页面后撤销就没了）。"))return;
- snapshot();N=d.N;E=normE(d.E);layout();seedSlotOverrides();positionsDirty=true;save();hidePanels();toast("已恢复")}catch(e){toast(e&&e.message?e.message:"这个文件不对，恢复不了",4000)}})};
-const settingsActions=()=>`<h3 class="sec">数据</h3><div class="row"><button class="primary" onclick="copyApi()">复制接口</button></div><div class="row"><button onclick="doExportAI()">导出给AI</button><button onclick="doBackup()">备份</button><button onclick="doExport()">导出</button></div><div class="row"><button onclick="document.getElementById('file').click()">从文件恢复</button><button onclick="if(guardLeave())undoLast()">撤销上一步</button></div><div class="row"><button onclick="relayout()">重排布局</button></div><h3 class="sec">最近变更</h3><div id="changelog" class="muted">加载中…</div>`;
+ snapshot();N=d.N;E=normE(d.E);_scoreQ=null;layout();seedSlotOverrides();positionsDirty=true;save();hidePanels();toast("已恢复")}catch(e){toast(e&&e.message?e.message:"这个文件不对，恢复不了",4000)}})};
+const settingsActions=()=>`<h3 class="sec">数据</h3><div class="row"><button class="primary" onclick="copyApi()">复制接口</button></div><div class="row"><button onclick="doExportAI()">导出给AI</button><button onclick="doBackup()">备份</button><button onclick="doExport()">导出</button></div><div class="row"><button onclick="document.getElementById('file').click()">从文件恢复</button><button onclick="if(guardLeave())undoLast()">撤销上一步</button></div><div class="row"><button onclick="relayout()">重排布局</button></div><h3 class="sec">最近变更</h3><div id="changelog" class="muted">加载中…</div><div class="row"><button onclick="showChangelogPage()">查看变更记录页</button></div><div id="changelogpage"></div>`;
 
 function doExportAI(){fetch("/api/export.txt").then(r=>r.text()).then(t=>{
   if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});
@@ -720,7 +879,9 @@ function fallbackCopy(t,done){const ta=document.createElement("textarea");ta.val
 window.copyApi=copyApi;
 function loadChangelog(){const el=document.getElementById("changelog");if(!el)return;
  fetch("/api/changelog").then(r=>r.json()).then(rows=>{
-  el.innerHTML=rows.length?rows.slice(0,15).map(r=>{const parts=[];
+  const _ck=rows.length&&rows[0]?._chain_ok;
+  const _ckTxt=_ck===true?'<span class="logsrc" style="border-color:#3f7d4e;color:#8fd694;background:#12351b">变更链正常</span>':_ck===false?'<span class="logsrc" style="border-color:#7a2a2a;color:#ff8a80;background:#2a1212">变更链异常，请勿信任变更记录</span>':"";
+  el.innerHTML=(_ckTxt?`<div class="logrow">${_ckTxt}</div>`:"")+(rows.length?rows.slice(0,15).map(r=>{const parts=[];
     if(r.added&&r.added.length)parts.push("新增 "+r.added.map(esc).join("、"));
     if(r.removed&&r.removed.length)parts.push("删除 "+r.removed.map(esc).join("、"));
     if(r.changed&&r.changed.length)parts.push("改了 "+r.changed.map(esc).join("、"));
@@ -728,9 +889,13 @@ function loadChangelog(){const el=document.getElementById("changelog");if(!el)re
     if(dt>20)parts.push("字段改动共"+dt+"个（只记前20）");
     if(r.edges_changed&&!parts.length)parts.push("关系变了");
     if(!parts.length)parts.push("更新了内容");
-    return `<div class="logrow">${esc(r.time)}<span class="logsrc">${esc(r.source||"web")}</span> · ${parts.join("；")}（${r.nodes} 节点 / ${r.edges} 关系）</div>`}).join(""):"还没有变更记录";
+    return `<div class="logrow">${esc(r.time)}<span class="logsrc">${esc(r.source||"web")}</span> · ${parts.join("；")}（${r.nodes} 节点 / ${r.edges} 关系）${r.h?"":' <span class="muted">（旧记录，无校验）</span>'}</div>`}).join(""):"还没有变更记录");
  }).catch(()=>{el.textContent="读不到变更记录"})}
 window.loadChangelog=loadChangelog;
+function renderChangelogRows(rows,el){const _ck=rows.length&&rows[0]?._chain_ok;const _ckTxt=_ck===true?'<span class="logsrc" style="border-color:#3f7d4e;color:#8fd694;background:#12351b">变更链正常</span>':_ck===false?'<span class="logsrc" style="border-color:#7a2a2a;color:#ff8a80;background:#2a1212">变更链异常，请勿信任变更记录</span>':"";
+ el.innerHTML=(_ckTxt?`<div class="logrow">${_ckTxt}</div>`:"")+(rows.length?rows.map(r=>{const parts=[];if(r.added&&r.added.length)parts.push("新增 "+r.added.map(esc).join("、"));if(r.removed&&r.removed.length)parts.push("删除 "+r.removed.map(esc).join("、"));if(r.changed&&r.changed.length)parts.push("改了 "+r.changed.map(esc).join("、"));const dt=r.diff_total||(r.diff?r.diff.length:0);if(dt>20)parts.push("字段改动共"+dt+"个（只记前20）");if(r.edges_changed&&!parts.length)parts.push("关系变了");if(!parts.length)parts.push("更新了内容");return `<div class="logrow">${esc(r.time)}<span class="logsrc">${esc(r.source||"web")}</span> · ${parts.join("；")}（${r.nodes} 节点 / ${r.edges} 关系）</div>`}).join(""):"还没有变更记录")}
+function showChangelogPage(nodeId){const el=document.getElementById("changelogpage");if(!el)return;el.innerHTML='<div class="muted">加载变更记录…</div>';const u=nodeId?("/api/changelog?node="+encodeURIComponent(nodeId)):"/api/changelog";fetch(u).then(r=>r.json()).then(rows=>renderChangelogRows(rows,el)).catch(()=>{el.textContent="读不到变更记录"})}
+window.showChangelogPage=showChangelogPage;window.renderChangelogRows=renderChangelogRows;
 let _expSig="";
 function renderExpiry(){const strip=document.getElementById("expstrip");
  const items=N.filter(n=>n.e&&daysUntil(n.e)<=90).sort((a,b)=>a.e.localeCompare(b.e)).slice(0,6);
@@ -742,7 +907,7 @@ function renderExpiry(){const strip=document.getElementById("expstrip");
   return `<button class="${days<0?"over":days<=30?"soon":days>90?"far":""}" onclick="jumpCenter('${n.id}')">${esc(n.n)} · ${days<0?"已过期":days+"天"}</button>`}).join("")}
 window.jumpCenter=id=>{const n=byId(id);if(!n)return;showDetail(n)};
 setInterval(renderExpiry,60000);renderExpiry();
-function showConfig(){panelOpenMark();const cp=document.getElementById("cfgp");hideAll();setNav("settings");cp.style.display="block";cp.innerHTML="<h3>设置</h3>"+settingsActions();loadChangelog()}
+function showConfig(){panelOpenMark();const cp=document.getElementById("cfgp");hideAll();setNav("settings");cp.style.display="block";syncHint();cp.innerHTML="<h3>设置</h3>"+settingsActions();loadChangelog()}
 window.showConfig=showConfig;
 
 // --- panel history (phone back button / browser back closes panel) + Esc ---
@@ -754,6 +919,22 @@ addEventListener("popstate",()=>{if(!_histOpen)return;_histOpen=false;
 addEventListener("keydown",e=>{if(e.key!=="Escape")return;
  if(searchOpen){closeSearch();return}
  if(document.querySelector(".panel[style*='block']")){if(guardLeave())hidePanels()}});
+// Keyboard: arrows walk to a neighbour, Enter opens detail (graph view).
+addEventListener("keydown",e=>{
+ if(curView!=="graph"||edit.style.display==="block")return;
+ const tag=(e.target&&e.target.tagName)||"";if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+ const cur=_kbSel&&byId(_kbSel.id)?_kbSel:(sel&&byId(sel.id)?sel:null);
+ if(e.key==="Enter"){if(cur){showDetail(cur);announce(cur.n+"，已打开详情")}return}
+ if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;
+ e.preventDefault();
+ const nb=[];for(const [a,b] of E){if(cur&&a===cur.id)nb.push(byId(b));else if(cur&&b===cur.id)nb.push(byId(a))}
+ const pool=nb.filter(Boolean);
+ let nxt=null;
+ if(pool.length){const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  nxt=pool.slice().sort((p1,p2)=>((p2.x-cur.x)*dir[0]+(p2.y-cur.y)*dir[1])-((p1.x-cur.x)*dir[0]+(p1.y-cur.y)*dir[1]))[0]||pool[0]}
+ else nxt=N.slice().sort((p1,p2)=>(deg()[p2.id]||0)-(deg()[p1.id]||0))[0];
+ if(nxt){_kbSel=nxt;sel=nxt;panToNode(nxt);wake();announce(nxt.n)}});
+function announce(m){toast(m,1400)}
 const _hidePanels0=hidePanels;
 hidePanels=function(){_hidePanels0();if(_histOpen&&!_histClosing){_histOpen=false;try{history.back()}catch(e){}}};
 window.hidePanels=hidePanels;
@@ -765,13 +946,14 @@ setInterval(()=>{if(_pollBusy||document.hidden||!serverLoaded||saveTimer||saveIn
  fetch("/api/data",{headers:serverEtag?{"If-None-Match":serverEtag}:{}}).then(r=>{if(r.status===304)return null;if(!r.ok)throw 0;const et=r.headers.get("ETag");
   if(et&&serverEtag&&et!==serverEtag)return r.json().then(d=>({d,et}));return null})
  .then(res=>{if(!res)return;const pos={};N.forEach(n=>pos[n.id]={x:n.x,y:n.y});
-  serverEtag=res.et;N=res.d.N;E=normE(res.d.E);undoStack=[];seedSlotOverrides();
+  serverEtag=res.et;N=res.d.N;E=normE(res.d.E);_scoreQ=null;undoStack=[];seedSlotOverrides();
   N.forEach(n=>{if(pos[n.id]&&n.x===undefined){n.x=pos[n.id].x;n.y=pos[n.id].y}});
   layout();_expSig="";renderExpiry();
-  if(sel){const m=byId(sel.id);if(m)showDetail(m);else hidePanels()}
+  if(sel){const m=byId(sel.id);if(m)showDetail(m,document.getElementById("detail").style.display==="block");else hidePanels()}
   else if(document.getElementById("listp").style.display==="block")showList();
   else if(document.getElementById("cfgp").style.display==="block")showConfig();
   toast("数据已更新")})
- .catch(()=>{}).finally(()=>_pollBusy=false)},15000);
+ .catch(e=>{try{console.warn("poll failed",e)}catch(_){}}).finally(()=>_pollBusy=false)},15000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;try{fetch("/api/data",{headers:serverEtag?{"If-None-Match":serverEtag}:{}}).then(r=>{if(r.status===304)return null;if(!r.ok)throw 0;const et=r.headers.get("ETag");if(et&&serverEtag&&et!==serverEtag)return r.json().then(d=>({d,et}));return null}).then(res=>{if(!res||saveTimer||saveInFlight||saveDirty||unsynced||edit.style.display==="block")return;const pos={};N.forEach(n=>pos[n.id]={x:n.x,y:n.y});serverEtag=res.et;N=res.d.N;E=normE(res.d.E);_scoreQ=null;undoStack=[];seedSlotOverrides();N.forEach(n=>{if(pos[n.id]&&n.x===undefined){n.x=pos[n.id].x;n.y=pos[n.id].y}});layout();_expSig="";renderExpiry();toast("数据已更新")}).catch(()=>{})}catch(e){}});
 loadServerData().finally(()=>{const l=document.getElementById('loading');if(l){l.style.opacity='0';setTimeout(()=>l.remove(),320)}});
 </script></body></html>
